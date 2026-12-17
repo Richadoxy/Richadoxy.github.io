@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en" data-language="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="手抬起来了，杯子却还在桌上。从拿杯子到接球，看看一个通用 Tracker 需要哪些参考和反馈，以及如何检验它能否应对没练过的动作组合。" />
+    <title>从 SONIC 到灵巧手，谈通用轨迹跟踪的边界 | 董希越的学习之路</title>
+    <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/css/main.css" />
+    <link rel="stylesheet" href="../assets/css/blog.css" />
+    <script defer src="../assets/js/main.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="site-name" href="../index.html">Xiyue Dong</a>
+        <nav class="site-nav blog-top-nav" aria-label="博客导航">
+          <a href="index.html"><span data-lang="en">Blog</span><span data-lang="zh">学习之路</span></a>
+          <a href="../index.html"><span data-lang="en">Home</span><span data-lang="zh">个人主页</span></a>
+          <button class="language-toggle" type="button" aria-label="Switch language">
+            <span data-lang="en">中文</span><span data-lang="zh">EN</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <div class="article-shell">
+      <aside class="article-sidebar">
+        <a class="blog-profile" href="../index.html">
+          <img src="../assets/images/profile-xiyue.jpg" alt="董希越" />
+          <span><strong><span data-lang="en">Xiyue Dong</span><span data-lang="zh">董希越</span></strong><small>Robotics · VLA · RL</small></span>
+        </a>
+        <a class="back-to-series" href="index.html#reinforcement">← <span data-lang="zh">第七卷：强化学习与灵巧操作</span><span data-lang="en">Part 7: Reinforcement Learning and Dexterity</span></a>
+        <details class="article-toc" open>
+          <summary><span data-lang="en">Contents</span><span data-lang="zh">本文目录</span></summary>
+          <div class="toc">
+<ul>
+<li><a href="#1">1. 从回放到闭环，中间隔着一个杯子</a></li>
+<li><a href="#2-sonic">2. SONIC 统一了许多动作的训练目标</a></li>
+<li><a href="#3">3. 同一根手指，滑动有时是失误，有时是目的</a></li>
+<li><a href="#4">4. 分清参考里缺什么，反馈里缺什么</a></li>
+<li><a href="#5">5. 区分新轨迹、新物体和新操作</a></li>
+<li><a href="#6">6. 我想用接球做一次检验</a></li>
+</ul>
+</div>
+
+        </details>
+      </aside>
+      <main class="article-main">
+        <article class="blog-article">
+          <p class="article-series"><span data-lang="en">Part 7: Reinforcement Learning and Dexterity</span><span data-lang="zh">第七卷：强化学习与灵巧操作</span> · RL10</p>
+          <h1>从 SONIC 到灵巧手，谈通用轨迹跟踪的边界</h1>
+          <p class="article-meta"><span data-lang="en">随笔 · December 2026 · 8 min read</span><span data-lang="zh">随笔 · 2026.12 · 约 8 分钟阅读</span></p>
+          <p class="article-deck">手抬起来了，杯子却还在桌上。从拿杯子到接球，看看一个通用 Tracker 需要哪些参考和反馈，以及如何检验它能否应对没练过的动作组合。</p>
+          <div class="article-content" lang="zh-CN">
+            <p>把一段拿杯子的动作回放两次。第一次，杯子跟着手离开桌面。第二次，指尖刚好擦过杯壁，手空着抬了起来。</p>
+<p>如果只看关节角度，第二次甚至可能跟得更准。少了杯子的重量，机械臂更容易按时到达每一个目标点。</p>
+<p>这个反常的结果让我重新理解了「跟踪」。<strong>当杯子还在桌上，参考里的手已经开始上升，一个好的跟踪器有时应该让手停一下。</strong> 多等一瞬会增加手腕的跟踪误差，却可能让整段搬运动作得以继续。</p>
+<h2 id="1">1. 从回放到闭环，中间隔着一个杯子</h2>
+<p>把人手动作映射到机器人上，通常叫作重定向（retargeting）。假设这一步做得很好，手指够得着杯壁，关节也没有超限。现在把每一帧的目标角度依次发给机器人，底层电机会根据关节误差持续纠偏。这种回放对关节已经形成了闭环。杯子有没有跟上来，未必会改变下一帧指令。</p>
+<figure class="tracking-example">
+  <figcaption>同一段抬手动作，换一种接触结果</figcaption>
+  <fieldset>
+    <legend class="sr-only">选择杯子与手的接触状态</legend>
+    <input type="radio" name="grip" id="held" aria-describedby="held-note"><label for="held">抓稳</label>
+    <input type="radio" name="grip" id="slip" aria-describedby="slip-note" checked><label for="slip">中途滑落</label>
+    <input type="radio" name="grip" id="miss" aria-describedby="miss-note"><label for="miss">抓空</label>
+    <div class="motion-plot">
+      <div class="motion-key"><span>抬升高度</span><span class="hand-key">手腕</span><span class="cup-key">杯子</span></div>
+      <svg viewBox="0 0 500 142" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" opacity=".24" d="M4 12V130H496M4 22H496"/>
+        <path stroke="currentColor" opacity=".24" stroke-dasharray="3 5" d="M114 12V130M370 12V130"/>
+        <g class="cup-motion" stroke-width="5">
+          <path class="held" d="M4 122H114C199 122 260 22 370 22H496"/>
+          <path class="slip" d="M4 122H114C173 122 208 80 231 86Q248 90 258 122H496"/>
+          <path class="miss" d="M4 122H496"/>
+        </g>
+        <path class="hand-motion" stroke-width="3" stroke-dasharray="6 7" d="M4 122H114C199 122 260 22 370 22H496"/>
+      </svg>
+      <div class="motion-axis"><span>合拢</span><span>抬起</span><span>悬停</span></div>
+    </div>
+    <p class="held" id="held-note">杯子的抬升量跟手腕一致。可以继续抬手，同时监测杯子有没有相对手指下滑。</p>
+    <p class="slip" id="slip-note">杯子先离开桌面，又开始下滑。在它脱手前，减小上提加速度或调整握力，都有可能挽回这次抓取。</p>
+    <p class="miss" id="miss-note">手腕升高，杯子始终留在桌上。手指已经离开杯壁，再用力合拢也抓不住它，需要重新接近。</p>
+  </fieldset>
+  <small>示意图。两条曲线均从各自的初始高度算起，横轴表示时间。</small>
+</figure>
+
+<p>一个能感知物体状态的跟踪策略（tracker）可以把这条反馈补上。它一边看接下来希望发生的运动，一边根据手和物体已经发生的运动选择动作。这里的参考描述期望状态，具体发给关节的指令由策略决定。</p>
+<p>强化学习（RL）提供了一种学会取舍的办法。在仿真里，如果稍迟一点抬手经常能换来后续几秒稳定的搬运，而准时空手抬起得分很低，策略就有机会学会等待。但如果奖励只检查手腕误差，或者观测根本分辨不出抓空和抓稳，再多次练习也很难解决这个问题。</p>
+<h2 id="2-sonic">2. SONIC 统一了许多动作的训练目标</h2>
+<p>走路、下蹲、跳舞，看起来是三种任务。给定一段身体运动以后，它们有了很相近的评价方式。机器人要在保持平衡的同时，让躯干、四肢的位置和朝向随参考变化。新编一段舞，可以直接换一段参考来说明想要的动作。</p>
+<p><a href="https://arxiv.org/html/2511.07820v4">SONIC</a> 展示了这种训练方式的潜力。把许多动作放在一起训练，扩大数据、模型和计算规模，同一个全身控制器就能跟踪多样的运动。对我来说，最有吸引力的地方是上层可以用运动来表达意图，底层反复利用已经学会的平衡和协调能力。</p>
+<p>脚和地面的接触也会很复杂。单脚落地、跪下再起身，都涉及支撑关系的切换。平地上有一个有利条件，地面通常不会被脚推走。只要身体成功复现了一段舞蹈，观众想看的动作也就完成了。</p>
+<p>拿杯子时，接触会改变杯子的位置，杯子的新位置又会决定手指下一刻够不够得着它。一次小偏差会改变后面整段动作成立的条件。人形机器人一旦要搬箱子、推门，也会遇到同样的困难。真正值得区分的，是身体运动本身能否充分描述任务的结果。</p>
+<p>SONIC 也展示了移动操作。在<a href="https://arxiv.org/html/2511.07820v4#S2.SS5">论文的移动操作实验</a>里，上层视觉语言动作模型分别给出身体运动编码和手部关节目标。读这样的演示时，需要分清整套系统完成了什么，以及单独交给全身跟踪器的工作有哪些。</p>
+<h2 id="3">3. 同一根手指，滑动有时是失误，有时是目的</h2>
+<p>先把一支笔夹稳，再在指间转半圈，最后递给另一个人。手和笔都没换，允许发生的相对运动却一直在变。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>需要保留的关系</th>
+<th>可以调整的部分</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>拿稳</td>
+<td>笔相对手掌保持稳定</td>
+<td>手指接触的位置和握力</td>
+</tr>
+<tr>
+<td>转笔</td>
+<td>笔转到目标朝向，换指时仍有支撑</td>
+<td>某根手指可以滑动、离开、重新接触</td>
+</tr>
+<tr>
+<td>递出</td>
+<td>对方接稳后，支撑从这只手转到另一只手</td>
+<td>松开的时刻跟着对方的动作变化</td>
+</tr>
+</tbody>
+</table>
+<p>如果把「手指相对物体尽量不滑」写成一个始终有效的奖励，拿稳会变容易，转笔却可能变难。反过来，允许滑动也不意味着策略知道哪根手指可以松开。</p>
+<p>这就是我理解的接触复杂性。<strong>同一次相对运动的意义，取决于接下来要完成的事。</strong> 一个网络可以学会多种反应，前提是它有信息区分这些情形。</p>
+<h2 id="4">4. 分清参考里缺什么，反馈里缺什么</h2>
+<p>回看几篇灵巧手论文，我发现「多给策略一些信息」有两种很不一样的含义。</p>
+<p><strong>参考告诉它接下来要保住什么。</strong> <a href="unidexgrasp-paper-walkthrough.html">UniDexGrasp</a> 给出一个目标抓姿。<a href="simtoolreal-paper-walkthrough.html">SimToolReal</a> 可以把视频里的工具运动变成连续的目标位姿。<a href="adadextrack-paper-walkthrough.html">AdaDexTrack</a> 则把手和物体的运动一起交给跟踪器，并根据实际执行状态做修正。三种做法为策略留下的自由度不同。</p>
+<p>假设杯子接下来一秒都静止。放在桌上等人拿，和按住杯身让另一只手拧盖子，杯子的目标位姿可以完全相同。看得更远、加入另一只手的动作，或者标出这一段需要固定杯身，都可能消除歧义。若把每根手指的接触点也逐帧锁死，换一只尺寸不同的机器人手，反而可能把可行的抓法排除掉。</p>
+<p><strong>反馈告诉它这些条件现在是否成立。</strong> 即便已经说清楚要固定杯身，杯子在掌中缓慢打滑时，遮挡可能让相机很晚才发现偏差。<a href="visual-state-estimation-and-foundationpose.html">视觉位姿估计</a> 能补充整体运动，<a href="policy-memory-and-object-centric-tactile-state.html">触觉和短时历史</a> 有机会更早发现局部变化。在仿真里算奖励时读到接触力，并不代表真机上的策略也能读到它。</p>
+<p>这也解释了为什么扩大数据规模有难度。一段可以看清全身姿态的视频，未必拍得到指腹和杯壁之间发生了什么。重建出的手与杯子稍微错开，训练样本里就可能连第一次接触都不存在。</p>
+<p>我倾向于先给策略尽可能简单的参考。只有当两种操作在已有信息下看起来一样，却必须做出不同决策时，才去补那一项能区分它们的信息。</p>
+<h2 id="5">5. 区分新轨迹、新物体和新操作</h2>
+<p>已经有跟踪器把不同操作放进了同一套权重里。例如 <a href="https://arxiv.org/html/2610.29997v1#A4.SS6">DONIC</a> 在仿真里联合训练多类双手操作，测试时固定策略，换参考轨迹或换物体。实验限定在双手与单个刚体的交互，也没有把整个操作类别从训练中拿掉。</p>
+<p>读到「通用」时，我会先找出实验里<strong>到底换了什么，哪些东西保持不变</strong>。</p>
+<ul>
+<li>换一段没见过的拿杯动作，测的是对新轨迹的适应。</li>
+<li>换一个没见过的杯子，增加了对几何和物性的要求。</li>
+<li>训练时拿过杯子、也转过笔，测试时第一次要求拿起杯子后在掌中转向，考察的是已学动作能否重新组合。</li>
+<li>如果连换指这类接触过程都从未练过，就又多了一层难度。</li>
+</ul>
+<p>还有一种很有价值的复用方式，像 <a href="adept-paper-walkthrough.html">ADEPT</a> 那样，把预训练得到的能力作为新任务继续训练的起点。它可以减少从头学习的成本。要衡量一个跟踪器能否直接执行新参考，则需要把权重固定下来，单独做一次测试。</p>
+<h2 id="6">6. 我想用接球做一次检验</h2>
+<p>接球有一个很好的性质。球第一次碰到手掌之前，它有自己的运动轨迹。人可以伸手去迎，可以往后撤一点缓冲，却不能靠手指动作让尚未接触的球提前到达。</p>
+<p>设想把球稍微晚一点抛出。假如控制器忠实复现了示范里的合手时刻，它可能在球到来之前就握成了拳头。这和开头的杯子很像，只是杯子还能留在桌上等，球会飞过去。</p>
+<p>我想让同一个臂手策略分别练习接住后握稳、接住后抛回，以及从手里已有的球开始调整抓姿再放下。训练时刻意留出一个组合，<strong>接住来球，调整抓姿，再把球放到指定位置</strong>。测试时只换参考，固定策略权重，不为这段新组合再训练。</p>
+<p>可以用同一批来球，比较三种参考提供的信息。第一组给手臂和手指的动作，第二组再给期望的球运动，第三组额外标出哪些阶段需要建立支撑、保持支撑和解除支撑。三组都能看到相同的来球观测，奖励、训练预算与模型容量保持一致。这里的参考来自事先录好的示范。测试时再随机改变出手时刻，三组都只能从已经看到的运动中估计球何时到达。</p>
+<p>按照<a href="rl-experiment-reading.html">读 RL 实验时的习惯</a>，我会先看完整任务的成功率，再把失败回放停在第一次接触前后。仔细看球晚到时手会不会等它，球撞进掌心时手会不会顺势缓冲，球在掌中偏了一点时下一步还能不能接着做。这些都比单独看一条平均关节误差曲线更有解释力。</p>
+<p>如果给足手和物体的未来参考就能稳定处理这些变化，额外标注接触阶段的价值可能很有限。如果第三组只在球晚到时有明显改善，我会再加一组对照。只让第二组根据观测调整参考播放的快慢，看它能否追上第三组。这样就能进一步判断，困难究竟出在接触意图不清，还是示范的节奏太死。</p>
+<p>回到那只杯子。我希望一个通用跟踪器能从示范中读出，抬手是为了让杯子离开桌面。<strong>杯子还没拿稳时，晚一点抬手，恰好是更忠实地执行了这段示范。</strong></p>
+          </div><nav class="reading-paths" aria-label="主题阅读路线"><div class="path-row"><b><span data-lang="zh">从抓取到跟踪</span><span data-lang="en">Grasping to tracking</span></b><ol><li><a href="unidexgrasp-paper-walkthrough.html" title="RL06 · UniDexGrasp 精读：从多样抓姿生成到目标条件策略"><span data-lang="zh">目标抓姿</span><span data-lang="en">Grasp pose</span></a></li><li><a href="simtoolreal-paper-walkthrough.html" title="RL07 · SimToolReal 精读：先学会控制工具，再用视频指定任务"><span data-lang="zh">工具位姿</span><span data-lang="en">Tool motion</span></a></li><li><a href="adadextrack-paper-walkthrough.html" title="RL08 · AdaDexTrack 精读：先学会跟踪，再根据执行状态调整"><span data-lang="zh">手物跟踪</span><span data-lang="en">Hand &amp; object</span></a></li><li><strong aria-current="page"><span data-lang="zh">通用 Tracker</span><span data-lang="en">Generalization</span></strong></li></ol></div></nav>
+          <nav class="post-pagination" aria-label="上一篇和下一篇">
+            <a href="adept-paper-walkthrough.html">← RL09 · ADEPT 精讲：沿 Fig. 2 理解预训练、后训练与感知蒸馏</a>
+            <span></span>
+          </nav>
+        </article>
+      </main>
+    </div>
+    <footer class="blog-footer">© 2026 Xiyue Dong · Learning Journey</footer>
+  </body>
+</html>

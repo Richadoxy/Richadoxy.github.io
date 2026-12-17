@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en" data-language="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="梳理 VLM memory、state/action encoders、AlternateVLDiT、AdaLN 与 action decoder 的数据流。" />
+    <title>GR00T：VLM Memory 与 DiT Action Head | 董希越的学习之路</title>
+    <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/css/main.css" />
+    <link rel="stylesheet" href="../assets/css/blog.css" />
+    <script defer src="../assets/js/main.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="site-name" href="../index.html">Xiyue Dong</a>
+        <nav class="site-nav blog-top-nav" aria-label="博客导航">
+          <a href="index.html"><span data-lang="en">Blog</span><span data-lang="zh">学习之路</span></a>
+          <a href="../index.html"><span data-lang="en">Home</span><span data-lang="zh">个人主页</span></a>
+          <button class="language-toggle" type="button" aria-label="Switch language">
+            <span data-lang="en">中文</span><span data-lang="zh">EN</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <div class="article-shell">
+      <aside class="article-sidebar">
+        <a class="blog-profile" href="../index.html">
+          <img src="../assets/images/profile-xiyue.jpg" alt="董希越" />
+          <span><strong><span data-lang="en">Xiyue Dong</span><span data-lang="zh">董希越</span></strong><small>Robotics · VLA · RL</small></span>
+        </a>
+        <a class="back-to-series" href="index.html#architectures">← <span data-lang="zh">第三卷：VLA 核心架构</span><span data-lang="en">Part 3: VLA Architectures</span></a>
+        <details class="article-toc" open>
+          <summary><span data-lang="en">Contents</span><span data-lang="zh">本文目录</span></summary>
+          <div class="toc">
+<ul>
+<li><a href="#1">1. 总体结构</a></li>
+<li><a href="#2-vision-language-processor-output">2. Vision + Language processor output</a></li>
+<li><a href="#3-state-encoder">3. State Encoder</a></li>
+<li><a href="#4-action-encoder">4. Action Encoder</a></li>
+<li><a href="#5-40132">5. 40×132 是模型容量，不是实际机器人尺寸</a></li>
+<li><a href="#6-alternatevldit">6. AlternateVLDiT 是什么</a></li>
+<li><a href="#7-alternatevldit-block">7. AlternateVLDiT 的 block 交替方式</a></li>
+<li><a href="#8-timestep-gr00t">8. timestep 在 GR00T 中使用两次</a></li>
+<li><a href="#9-action-decoder">9. Action Decoder</a></li>
+<li><a href="#10-pi05">10. 与 PI0.5 的核心区别</a></li>
+</ul>
+</div>
+
+        </details>
+      </aside>
+      <main class="article-main">
+        <article class="blog-article">
+          <p class="article-series"><span data-lang="en">Part 3: VLA Architectures</span><span data-lang="zh">第三卷：VLA 核心架构</span> · VLA04</p>
+          <h1>GR00T：VLM Memory 与 DiT Action Head</h1>
+          <p class="article-meta"><span data-lang="en">进阶 · August 2026 · 4 min read</span><span data-lang="zh">进阶 · 2026.08 · 约 4 分钟阅读</span></p>
+          <p class="article-deck">梳理 VLM memory、state/action encoders、AlternateVLDiT、AdaLN 与 action decoder 的数据流。</p>
+      <figure class="architecture-figure">
+        <a href="assets/figures/groot_n1d7_structure.png" target="_blank" rel="noopener">
+          <img src="assets/figures/groot_n1d7_structure.png" alt="GR00T N1.7 结构 / GR00T N1.7 architecture" />
+        </a>
+        <figcaption>
+          <span data-lang="zh">GR00T N1.7 结构 · 点击查看大图</span><span data-lang="en">GR00T N1.7 architecture · Click to enlarge</span>
+        </figcaption>
+      </figure>
+          <div class="article-content" lang="zh-CN">
+            <blockquote>
+<p>建议先读：<a href="vla-overview-reading-map.html">多模态 VLA 统一研究范式</a>、<a href="19-attention-openclip-tactile-groot.html">从对齐表示到 Policy 融合</a>以及 PI0.5 架构。本文重点放在 GR00T 与 PI0.5 的结构差异。</p>
+</blockquote>
+<p>GR00T 和 PI0.5 都使用视觉语言条件生成连续 action chunk，但二者的 VLM–Action 连接方式不同。</p>
+<p>一句话概括：</p>
+<pre><code class="language-text">PI0.5：VLM Prefix Expert 与 Action Expert 在每层做 masked joint attention
+GR00T：VLM 先产生 condition memory，独立 DiT 再用 cross-attention 读取它
+</code></pre>
+<p>本章以 <a href="assets/figures/groot_n1d7_structure.png">GR00T N1.7 结构</a> 中的 GR00T N1.7 示例为准：<code>B=1</code>、3 个相机、有效 state/action 为 56D、有效 horizon 为 16。</p>
+<h2 id="1">1. 总体结构</h2>
+<pre><code class="language-text">3 路图像 + 语言
+  -&gt; Qwen3-VL processor
+  -&gt; Cosmos-Reason2-2B / Qwen3-VL backbone
+  -&gt; VLM condition memory [1,S,2048]
+                              │
+                              │ Cross-Attention K/V
+                              ▼
+robot state -&gt; State Encoder -&gt; state token ─┐
+                                             ├-&gt; AlternateVLDiT
+noisy action + t -&gt; Action Encoder -&gt; tokens ┘
+                                                   ↓
+                                         Action Decoder
+                                                   ↓
+                                          predicted velocity
+</code></pre>
+<p>VLM 属于 System 2 视觉语言推理，DiT action head 属于 System 1 连续动作生成。</p>
+<h2 id="2-vision-language-processor-output">2. Vision + Language processor output</h2>
+<p>Processor 负责把图像和语言转换成 Qwen3-VL 能接收的格式，常见字段包括：</p>
+<pre><code class="language-text">input_ids       [B,S]
+attention_mask  [B,S]
+pixel_values    动态视觉 patch 数据
+image_grid_thw  每路图像/视频的网格信息
+</code></pre>
+<p>其中：</p>
+<ul>
+<li><code>input_ids</code> 是文本、视觉占位符和 chat template 对应的 token IDs；</li>
+<li><code>attention_mask</code> 标记序列中哪些位置有效；</li>
+<li><code>S</code> 是 processor 产生的总序列长度，取决于图像网格、相机数、文本长度和视觉 merge 规则；</li>
+<li><code>S</code> 不是简单固定为 <code>3×256</code>。</li>
+</ul>
+<p>经过 VLM 后得到：</p>
+<pre><code class="language-text">backbone features [B,S,2048]
+</code></pre>
+<p>这里每个 VLM token 用 2048 维 hidden vector 表示。</p>
+<h2 id="3-state-encoder">3. State Encoder</h2>
+<p>机器人 state 先按统一容量 padding：</p>
+<pre><code class="language-text">有效 state [1,1,56]
+  -&gt; padding
+模型 state [1,1,132]
+</code></pre>
+<p>然后根据 embodiment ID 选择对应 MLP 权重：</p>
+<pre><code class="language-text">[1,1,132]
+  -&gt; CategorySpecificMLP
+[1,1,1536]
+</code></pre>
+<p>最终形成一个 state token。它被拼到 DiT query stream 中，通过 self-attention 影响所有 action tokens。</p>
+<p>这里称为 State Encoder，是因为它不仅做线性投影，还包含 embodiment-specific 参数选择和多层非线性映射。</p>
+<h2 id="4-action-encoder">4. Action Encoder</h2>
+<p>训练时先构造：</p>
+<pre><code class="language-text">valid action [1,16,56]
+  -&gt; pad horizon 和 action dimensions
+model action [1,40,132]
+</code></pre>
+<p>flow matching 产生同形状 noisy trajectory：</p>
+<pre><code class="language-text">x_t = (1-t)ε + t·a
+</code></pre>
+<p>Action Encoder 执行：</p>
+<pre><code class="language-text">noisy action [1,40,132]
+  -&gt; embodiment-specific projection
+  -&gt; 与 sinusoidal timestep embedding 融合
+  -&gt; MLP
+  -&gt; action tokens [1,40,1536]
+</code></pre>
+<p>再加 action-position embedding，区分 chunk 中第 0、1、...、39 个时间位置。</p>
+<h2 id="5-40132">5. <code>40×132</code> 是模型容量，不是实际机器人尺寸</h2>
+<p>GR00T 为多种 embodiment 使用统一上限：</p>
+<pre><code class="language-text">max_action_horizon = 40
+max_action_dim     = 132
+</code></pre>
+<p>对 16 步、56D 机器人：</p>
+<pre><code class="language-text">有效区域 [:,0:16,0:56]
+padding 区域由 action_mask 排除
+</code></pre>
+<p>推理后也只切出：</p>
+<pre><code class="language-text">[1,40,132] -&gt; [1,16,56]
+</code></pre>
+<p>所以 <code>model tensor</code> 指统一网络内部的 padded tensor。</p>
+<h2 id="6-alternatevldit">6. AlternateVLDiT 是什么</h2>
+<p>DiT 是 Diffusion Transformer：使用 Transformer 对带噪数据建模，并根据 diffusion/flow timestep 预测去噪结果或速度场。</p>
+<p>在 GR00T 中：</p>
+<pre><code class="language-text">state token [1,1,1536]
+action tokens [1,40,1536]
+  -&gt; concat
+DiT hidden/query stream [1,41,1536]
+</code></pre>
+<p>N1.7 示例配置为：</p>
+<pre><code class="language-text">num_layers          = 16
+num_attention_heads = 32
+attention_head_dim  = 48
+hidden width        = 32 × 48 = 1536
+</code></pre>
+<p><code>num_attention_heads=32</code> 表示 attention 并行使用 32 组 query subspaces；<code>attention_head_dim=48</code> 表示每个 head 的 Q/K/V 特征宽度为 48。</p>
+<p>这两个配置与 DiT 的 attention 结构直接相关，但不是所有 DiT 都必须使用 32×48。</p>
+<h2 id="7-alternatevldit-block">7. AlternateVLDiT 的 block 交替方式</h2>
+<p>16 个 blocks 交替执行：</p>
+<pre><code class="language-text">偶数 block：Cross-Attention
+  Q   = state/action hidden stream [1536]
+  K/V = VLM memory [2048]
+
+奇数 block：Self-Attention
+  state token 与 action tokens 相互交互
+</code></pre>
+<p>Cross-Attention block 还在文字和图像 memory 间交替：</p>
+<pre><code class="language-text">cross(text/non-image)
+-&gt; self
+-&gt; cross(image)
+-&gt; self
+-&gt; ...
+</code></pre>
+<p>因此 <code>AlternateVLDiT</code> 与 Gemma 300M Action Expert 处于相似功能层级：二者都负责生成动作。但它们不是同一种内部结构：</p>
+<pre><code class="language-text">Gemma 300M Action Expert：PI0.5 paired multi-expert Transformer 的一半
+AlternateVLDiT：独立的 diffusion/flow Transformer，通过 cross-attention 读取 VLM memory
+</code></pre>
+<h2 id="8-timestep-gr00t">8. timestep 在 GR00T 中使用两次</h2>
+<p>第一条路径在 Action Encoder 内：</p>
+<pre><code class="language-text">action embedding + sinusoidal t embedding -&gt; MLP -&gt; action token
+</code></pre>
+<p>第二条路径在每个 DiT block：</p>
+<pre><code class="language-text">t -&gt; Timestep Encoder -&gt; 1536-D condition
+  -&gt; AdaLayerNorm scale/shift
+</code></pre>
+<p>GR00T AdaLayerNorm 的核心是：</p>
+<pre><code class="language-text">normalized = LayerNorm(x)
+modulated  = normalized * (1 + scale(t)) + shift(t)
+</code></pre>
+<p>PI0.5 adaRMS 还会产生 residual gate；GR00T 这里主要是 scale/shift。二者都属于 timestep-conditioned adaptive normalization。</p>
+<h2 id="9-action-decoder">9. Action Decoder</h2>
+<p>DiT 输出先投影到 decoder hidden：</p>
+<pre><code class="language-text">[1,41,1536] -&gt; [1,41,1024]
+</code></pre>
+<p>再由 embodiment-specific Action Decoder 映射到统一 action space：</p>
+<pre><code class="language-text">[1,41,1024] -&gt; [1,41,132]
+</code></pre>
+<p>切出最后 40 个 action positions：</p>
+<pre><code class="language-text">predicted velocity [1,40,132]
+</code></pre>
+<p>训练时对有效 mask 计算 flow MSE，推理时执行 4-step Euler integration，再 slice 和 unnormalize 得到 <code>[1,16,56]</code>。</p>
+<h2 id="10-pi05">10. 与 PI0.5 的核心区别</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>PI0.5</th>
+<th>GR00T N1.7</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VLM–Action 耦合</td>
+<td>每个 paired layer 的 joint attention</td>
+<td>VLM 先输出 memory，DiT cross-attention 读取</td>
+</tr>
+<tr>
+<td>action network</td>
+<td>Gemma 300M Action Expert，宽度 1024</td>
+<td>AlternateVLDiT，宽度 1536</td>
+</tr>
+<tr>
+<td>state</td>
+<td>默认离散化进 VLM prompt</td>
+<td>连续 state 经 embodiment MLP 成 token</td>
+</tr>
+<tr>
+<td>多机器人适配</td>
+<td>依赖数据/配置及 action projection</td>
+<td>embodiment-specific encoder/decoder</td>
+</tr>
+<tr>
+<td>timestep</td>
+<td>adaRMS scale/shift/gate</td>
+<td>action-token fusion + AdaLayerNorm scale/shift</td>
+</tr>
+<tr>
+<td>内部 action 容量</td>
+<td>由当前 action_dim/horizon 配置</td>
+<td>统一 padded capacity + mask/slice</td>
+</tr>
+</tbody>
+</table>
+<p>阅读 GR00T 时应把 VLM backbone、processor、state/action adapters 和 DiT 分开看，避免把 2048-D VLM memory 与 1536-D DiT hidden width 混为一谈。</p>
+<p>参考实现：<a href="https://github.com/NVIDIA/Isaac-GR00T">NVIDIA Isaac-GR00T</a>。该仓库版本迭代较快，本文的具体 shape 以配套 N1.7 图所记录的配置为准。</p>
+          </div>
+          <nav class="post-pagination" aria-label="上一篇和下一篇">
+            <a href="fast-ki-pi-training.html">← VLA03 · FAST 与 KI：动作监督、梯度与微调</a>
+            <a href="14-architecture-comparison-reading-guide.html">VLA05 · PI0.5、GR00T、VLASH 与 VLA-JEPA 对照 →</a>
+          </nav>
+        </article>
+      </main>
+    </div>
+    <footer class="blog-footer">© 2026 Xiyue Dong · Learning Journey</footer>
+  </body>
+</html>

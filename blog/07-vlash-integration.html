@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en" data-language="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="以当前代码为准，区分已经实现的 temporal offset/future-state condition 与尚未实现的 shared-prefix 多分支训练。" />
+    <title>VLASH 在 BrainCo-IL 中的集成 | 董希越的学习之路</title>
+    <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/css/main.css" />
+    <link rel="stylesheet" href="../assets/css/blog.css" />
+    <script defer src="../assets/js/main.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="site-name" href="../index.html">Xiyue Dong</a>
+        <nav class="site-nav blog-top-nav" aria-label="博客导航">
+          <a href="index.html"><span data-lang="en">Blog</span><span data-lang="zh">学习之路</span></a>
+          <a href="../index.html"><span data-lang="en">Home</span><span data-lang="zh">个人主页</span></a>
+          <button class="language-toggle" type="button" aria-label="Switch language">
+            <span data-lang="en">中文</span><span data-lang="zh">EN</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <div class="article-shell">
+      <aside class="article-sidebar">
+        <a class="blog-profile" href="../index.html">
+          <img src="../assets/images/profile-xiyue.jpg" alt="董希越" />
+          <span><strong><span data-lang="en">Xiyue Dong</span><span data-lang="zh">董希越</span></strong><small>Robotics · VLA · RL</small></span>
+        </a>
+        <a class="back-to-series" href="index.html#runtime">← <span data-lang="zh">第五卷：推理与部署</span><span data-lang="en">Part 5: Runtime and Deployment</span></a>
+        <details class="article-toc" open>
+          <summary><span data-lang="en">Contents</span><span data-lang="zh">本文目录</span></summary>
+          <div class="toc">
+<ul>
+<li><a href="#1">1. 当前实现范围</a></li>
+<li><a href="#2-vlash">2. 与 VLASH 官方配置的对应关系</a></li>
+<li><a href="#3">3. 训练样本</a></li>
+<li><a href="#4-state-condition">4. state condition</a></li>
+<li><a href="#5-56d">5. 56D 示例配置</a></li>
+<li><a href="#6-contract">6. 部署 contract</a></li>
+</ul>
+</div>
+
+        </details>
+      </aside>
+      <main class="article-main">
+        <article class="blog-article">
+          <p class="article-series"><span data-lang="en">Part 5: Runtime and Deployment</span><span data-lang="zh">第五卷：推理与部署</span> · RUN03</p>
+          <h1>VLASH 在 BrainCo-IL 中的集成</h1>
+          <p class="article-meta"><span data-lang="en">进阶 · August 2026 · 2 min read</span><span data-lang="zh">进阶 · 2026.08 · 约 2 分钟阅读</span></p>
+          <p class="article-deck">以当前代码为准，区分已经实现的 temporal offset/future-state condition 与尚未实现的 shared-prefix 多分支训练。</p>
+      <figure class="architecture-figure">
+        <a href="assets/figures/vlash.png" target="_blank" rel="noopener">
+          <img src="assets/figures/vlash.png" alt="VLASH 与 PI0.5 训练 / VLASH and PI0.5 training" />
+        </a>
+        <figcaption>
+          <span data-lang="zh">VLASH 与 PI0.5 训练 · 点击查看大图</span><span data-lang="en">VLASH and PI0.5 training · Click to enlarge</span>
+        </figcaption>
+      </figure>
+      <figure class="architecture-figure">
+        <a href="assets/figures/vlash-2.png" target="_blank" rel="noopener">
+          <img src="assets/figures/vlash-2.png" alt="VLASH 异步推理 / VLASH asynchronous inference" />
+        </a>
+        <figcaption>
+          <span data-lang="zh">VLASH 异步推理 · 点击查看大图</span><span data-lang="en">VLASH asynchronous inference · Click to enlarge</span>
+        </figcaption>
+      </figure>
+          <div class="article-content" lang="zh-CN">
+            <p>VLASH 不是新的 <code>ModelType</code>。BrainCo-IL 仍然使用 PI0.5,只增加:</p>
+<pre><code class="language-text">temporal-offset 训练样本
++ future-state condition
++ checkpoint 中的异步执行语义
+</code></pre>
+<p>部署端的 active/pending chunk 调度仍由 <code>revo_deploy</code> 负责。</p>
+<h2 id="1">1. 当前实现范围</h2>
+<p>已经支持:</p>
+<ul>
+<li><code>Pi0Config.state_cond</code></li>
+<li><code>max_delay_steps</code></li>
+<li><code>use_state_ground_truth</code></li>
+<li>随机单 offset 训练</li>
+<li>deploy plugin 的 VLASH execution contract</li>
+</ul>
+<p>暂不支持:</p>
+<ul>
+<li><code>shared_observation=true</code></li>
+<li>一个 prefix 同时连接多个 offset suffix 的联合 attention</li>
+<li>revo-deploy 的 active/pending chunk 状态机</li>
+</ul>
+<p><code>shared_observation</code> 是训练加速手段,不是 VLASH future-state-aware
+异步推理成立的必要条件。当前 JAX 配置在启用它时会直接报错,避免配置
+看似生效但实际仍走普通 attention。</p>
+<h2 id="2-vlash">2. 与 VLASH 官方配置的对应关系</h2>
+<table>
+<thead>
+<tr>
+<th>官方字段</th>
+<th>BrainCo-IL 字段</th>
+<th>当前含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>policy.state_cond</code></td>
+<td><code>model.state_cond</code></td>
+<td>连续 state 进入 Action Expert adaRMS</td>
+</tr>
+<tr>
+<td><code>max_delay_steps</code></td>
+<td><code>data.max_delay_steps</code></td>
+<td>均匀采样 <code>offset∈[0,N]</code></td>
+</tr>
+<tr>
+<td><code>shared_observation</code></td>
+<td><code>data.shared_observation</code></td>
+<td>已保留字段,当前必须为 <code>false</code></td>
+</tr>
+<tr>
+<td>action proxy future state</td>
+<td><code>use_state_ground_truth=false</code></td>
+<td>使用 <code>a_(t+δ-1)</code> 近似 future state</td>
+</tr>
+<tr>
+<td>ground-truth future state</td>
+<td><code>use_state_ground_truth=true</code></td>
+<td>使用数据集记录的 <code>s_(t+δ)</code></td>
+</tr>
+</tbody>
+</table>
+<p>BrainCo 数据有完整 56D proprioceptive state,因此示例默认:</p>
+<pre><code class="language-yaml">use_state_ground_truth: true
+</code></pre>
+<h2 id="3">3. 训练样本</h2>
+<p>标准 PI0.5:</p>
+<pre><code class="language-text">(image_t, state_t) -&gt; action[t:t+H]
+</code></pre>
+<p>VLASH:</p>
+<pre><code class="language-text">offset δ ~ UniformInteger(0, max_delay_steps)
+
+固定:
+  image_t
+  task_t
+
+平移:
+  state  = state_(t+δ)
+  target = action[t+δ:t+δ+H]
+</code></pre>
+<p>当前训练循环没有 action padding loss mask,因此 VLASH dataset 只保留对
+所有 offset 都能形成完整 action chunk 的锚点:</p>
+<pre><code class="language-text">t + max_delay_steps + H &lt;= episode_end
+</code></pre>
+<p>这样 loss 的 shape 仍然是:</p>
+<pre><code class="language-text">[B, H]
+</code></pre>
+<p>不需要改变 <code>train_step()</code>。</p>
+<h2 id="4-state-condition">4. state condition</h2>
+<p><code>state_cond=false</code> 时沿用原 PI0.5:</p>
+<pre><code class="language-text">离散 state -&gt; prompt -&gt; VLM prefix
+</code></pre>
+<p><code>state_cond=true</code> 时与 VLASH 官方 PI0.5 路径一致:</p>
+<pre><code class="language-text">VLM prefix:
+  images + &quot;Task: ...; Action:&quot;
+
+Action Expert suffix:
+  noisy action tokens
+
+adaRMS condition:
+  time_condition + state_condition
+</code></pre>
+<p>其中:</p>
+<pre><code class="language-text">state [B,D]
+  -&gt; state_proj
+  -&gt; state_mlp_in
+  -&gt; SiLU
+  -&gt; state_mlp_out (zero initialized)
+  -&gt; SiLU
+  -&gt; [B,1024]
+</code></pre>
+<p>最后一层零初始化使原始 PI0.5 checkpoint 刚加载时 state condition 为零,
+之后再通过 VLASH 微调学习。</p>
+<h2 id="5-56d">5. 56D 示例配置</h2>
+<p>配置文件:</p>
+<p><a href="https://github.com/YINJIAJU1123/BrainCo-IL/blob/feature/vlash-integration/src/openpi/training/training_config_template/pi05_brainco_revo3_0712_ght_56d_vlash.yaml"><code>pi05_brainco_revo3_0712_ght_56d_vlash.yaml</code></a></p>
+<p>当前建议值:</p>
+<pre><code class="language-yaml">model:
+  state_cond: true
+  discrete_state_input: false
+
+data:
+  max_delay_steps: 6
+  shared_observation: false
+  use_state_ground_truth: true
+</code></pre>
+<p>这里 <code>max_delay_steps=6</code> 对应 30 Hz 下最多约 200 ms 的训练错位范围。
+它应根据部署端:</p>
+<pre><code class="language-text">chunk_handoff_timestamp - image_timestamp
+</code></pre>
+<p>的 p95/p99 实测值调整,而不是只看模型 forward 时间。</p>
+<p>训练前需要用该配置重新计算 norm stats:</p>
+<pre><code class="language-bash">uv run python scripts/compute_norm_stats.py \
+  --config-path \
+  src/openpi/training/training_config_template/pi05_brainco_revo3_0712_ght_56d_vlash.yaml
+</code></pre>
+<p>然后训练:</p>
+<pre><code class="language-bash">uv run python scripts/train.py \
+  src/openpi/training/training_config_template/pi05_brainco_revo3_0712_ght_56d_vlash.yaml
+</code></pre>
+<h2 id="6-contract">6. 部署 contract</h2>
+<p>当 <code>max_delay_steps&gt;0</code> 时,deploy plugin 会额外声明:</p>
+<pre><code class="language-yaml">execution:
+  schema_version: 1
+  mode: vlash_async
+  supports_future_state: true
+  future_state_key: observation.state
+  future_state_semantics: predicted_state_at_chunk_handoff
+  future_state_space: raw_absolute_joint_position
+  requires_unblended_chunk_boundaries: true
+  requires_low_pass_disabled: true
+  max_trained_delay_steps: 6
+  state_conditioning: adarms
+</code></pre>
+<p>revo-deploy 应发送未归一化的 raw absolute 56D future state。BrainCo-IL
+plugin 继续负责 BrainCoInputs、Normalize 和模型输入变换。</p>
+<p>当前 revo-deploy 握手约定只暴露两个运行项:</p>
+<ul>
+<li>是否启用 VLASH</li>
+<li><code>inference_overlap_steps</code></li>
+</ul>
+<p>VLASH 模式保留 chunk 内从 policy rate 到 control rate 的线性插值,但关闭
+startup transition、跨 chunk boundary blend 和 ActionWriter low-pass。
+live 与 dataset observation source 都可异步执行。dataset 模式第一次从
+<code>t</code> 前进 <code>H-overlap</code> 帧取得触发时刻图像,之后每次前进 <code>H</code> 帧;模型 state
+仍由 Actor 使用当前 chunk 的末帧 action 覆盖。</p>
+          </div>
+          <nav class="post-pagination" aria-label="上一篇和下一篇">
+            <a href="12-vlash-principles-async-runtime.html">← RUN02 · VLASH：Temporal Offset 与异步执行</a>
+            <a href="16-tactile-vla-reading-guide.html">TOUCH00 · 触觉 VLA 与模仿学习阅读地图 →</a>
+          </nav>
+        </article>
+      </main>
+    </div>
+    <footer class="blog-footer">© 2026 Xiyue Dong · Learning Journey</footer>
+  </body>
+</html>

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-language="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="拆解 Prefix、Action Expert、联合 attention 与连续动作路径，再连接 FAST/KI 训练专题。" />
+    <title>PI0.5：前向结构与 Action Expert | 董希越的学习之路</title>
+    <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/css/main.css" />
+    <link rel="stylesheet" href="../assets/css/blog.css" />
+    <script defer src="../assets/js/main.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="site-name" href="../index.html">Xiyue Dong</a>
+        <nav class="site-nav blog-top-nav" aria-label="博客导航">
+          <a href="index.html"><span data-lang="en">Blog</span><span data-lang="zh">学习之路</span></a>
+          <a href="../index.html"><span data-lang="en">Home</span><span data-lang="zh">个人主页</span></a>
+          <button class="language-toggle" type="button" aria-label="Switch language">
+            <span data-lang="en">中文</span><span data-lang="zh">EN</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <div class="article-shell">
+      <aside class="article-sidebar">
+        <a class="blog-profile" href="../index.html">
+          <img src="../assets/images/profile-xiyue.jpg" alt="董希越" />
+          <span><strong><span data-lang="en">Xiyue Dong</span><span data-lang="zh">董希越</span></strong><small>Robotics · VLA · RL</small></span>
+        </a>
+        <a class="back-to-series" href="index.html#architectures">← <span data-lang="zh">第三卷：VLA 核心架构</span><span data-lang="en">Part 3: VLA Architectures</span></a>
+        <details class="article-toc" open>
+          <summary><span data-lang="en">Contents</span><span data-lang="zh">本文目录</span></summary>
+          <div class="toc">
+<ul>
+<li><a href="#0">0. 这张架构图覆盖哪一部分</a></li>
+<li><a href="#1">1. 先纠正输入术语</a></li>
+<li><a href="#2">2. 总体结构</a></li>
+<li><a href="#3-prefix-suffix">3. Prefix 和 suffix 是什么</a></li>
+<li><a href="#4-vlm">4. 图像如何进入 VLM</a></li>
+<li><a href="#5-prompt-state-vlm">5. prompt 和 state 如何进入 VLM</a></li>
+<li><a href="#6-action_in_proj">6. action_in_proj 做什么</a></li>
+<li><a href="#7-prefix-suffix">7. Prefix 和 suffix 如何在代码中协同</a></li>
+<li><a href="#8-timestep-adarms">8. timestep 和 adaRMS</a></li>
+<li><a href="#9">9. 训练：学习速度场</a></li>
+<li><a href="#10-action">10. 推理：从噪声生成 action</a></li>
+<li><a href="#11-vlm-28d56d-state">11. VLM 如何兼容 28D/56D state</a></li>
+<li><a href="#12">12. 从前向路径走到训练机制</a></li>
+</ul>
+</div>
+
+        </details>
+      </aside>
+      <main class="article-main">
+        <article class="blog-article">
+          <p class="article-series"><span data-lang="en">Part 3: VLA Architectures</span><span data-lang="zh">第三卷：VLA 核心架构</span> · VLA02</p>
+          <h1>PI0.5：前向结构与 Action Expert</h1>
+          <p class="article-meta"><span data-lang="en">进阶 · August 2026 · 6 min read</span><span data-lang="zh">进阶 · 2026.08 · 约 6 分钟阅读</span></p>
+          <p class="article-deck">拆解 Prefix、Action Expert、联合 attention 与连续动作路径，再连接 FAST/KI 训练专题。</p>
+      <figure class="architecture-figure">
+        <a href="assets/figures/pi05_structure.png" target="_blank" rel="noopener">
+          <img src="assets/figures/pi05_structure.png" alt="PI0.5 结构 / PI0.5 architecture" />
+        </a>
+        <figcaption>
+          <span data-lang="zh">PI0.5 结构 · 点击查看大图</span><span data-lang="en">PI0.5 architecture · Click to enlarge</span>
+        </figcaption>
+      </figure>
+          <div class="article-content" lang="zh-CN">
+            <blockquote>
+<p>建议先读：<a href="vla-overview-reading-map.html">VLA 总览</a>、<a href="action-generation-mse-token-diffusion-flow.html">动作生成方法</a>与<a href="10-flow-matching-training-inference.html">Flow Matching</a>。本文先追踪连续动作路径，再接到 <a href="fast-ki-pi-training.html">FAST 与 KI：动作监督、梯度与微调</a>。</p>
+</blockquote>
+<p>可以先用一句话理解 PI0.5：</p>
+<blockquote>
+<p>VLM 负责理解“看到了什么、任务是什么、机器人当前在哪里”，Action Expert 负责生成“接下来怎么动”。</p>
+</blockquote>
+<h2 id="0">0. 这张架构图覆盖哪一部分</h2>
+<p>配套结构图描述 openpi / BrainCo-IL 中的 <strong>flow 动作前向路径</strong>：观测进入 Prefix，带噪动作进入 Action Expert，最后得到速度场。图里的 <code>SentencePiece tokenizer</code> 处理文字与当前 state，<code>action_in_proj</code> 把带噪动作投影为连续 hidden；它们都不承担 FAST 动作编码。</p>
+<p>理解 π₀.₅还需要区分三个层次：</p>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>阅读时要确认</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原始 π₀.₅论文</td>
+<td>FAST 离散目标预训练，后训练加入连续 expert 并保留联合 token/flow 目标</td>
+</tr>
+<tr>
+<td>后续 KI 与发布 checkpoint</td>
+<td>两种动作监督同时训练；flow 到 VLM 的梯度被隔离</td>
+</tr>
+<tr>
+<td>公开 openpi 微调代码</td>
+<td>只实现 π₀.₅的 flow head 训练与推理；不会因为加载 KI checkpoint 就自动运行 FAST 或 KI</td>
+</tr>
+</tbody>
+</table>
+<p>前两行是训练配方，第三行是公开实现范围。<a href="https://arxiv.org/abs/2504.16054">原始论文</a>、<a href="https://arxiv.org/abs/2505.23705">KI 论文</a>和<a href="https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/README.md">官方 README</a>需要分别阅读。本文以三路相机、离散 state prompt 为示例；具体张量长度由配置决定。</p>
+<h2 id="1">1. 先纠正输入术语</h2>
+<p>Observation 包含：</p>
+<pre><code class="language-text">visual：三路相机图像
+language：任务 prompt
+state：机器人当前关节状态
+</code></pre>
+<p>监督目标是：</p>
+<pre><code class="language-text">action：未来 H 步控制目标
+</code></pre>
+<p>因此 <code>state</code> 是 observation 的一部分，不是 action。</p>
+<h2 id="2">2. 总体结构</h2>
+<pre><code class="language-text">三路 RGB 图像 ─&gt; SigLIP ─&gt; image tokens ───────────┐
+                                                    │
+prompt + 当前 state ─&gt; 离散化/tokenizer ─&gt; tokens ─┤
+                                                    ▼
+                                           Gemma 2B Prefix
+                                           视觉/语言/state 条件
+                                                    │
+                                                    │ attention
+                                                    ▼
+随机或带噪 action chunk ─&gt; action_in_proj ─&gt; Gemma 300M Action Expert
+                                                    │
+                                                    ▼
+                                            action_out_proj
+                                                    │
+                                                    ▼
+                                           predicted velocity
+</code></pre>
+<p>代码入口是<a href="https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/src/openpi/models/pi0.py">官方 <code>Pi0</code></a>。本站工程篇还链接到 <a href="https://github.com/YINJIAJU1123/BrainCo-IL/blob/feature/vlash-integration/src/openpi/models/pi0.py">BrainCo-IL 的对应实现</a>，其中机器人配置与额外功能应单独核对。</p>
+<h2 id="3-prefix-suffix">3. Prefix 和 suffix 是什么</h2>
+<ul>
+<li><strong>prefix（前缀）</strong>：放在逻辑序列前面的条件信息。</li>
+<li><strong>suffix（后缀）</strong>：放在逻辑序列后面、需要根据条件不断修正的动作信息。</li>
+</ul>
+<p>在 PI0.5 中可以理解为：</p>
+<pre><code class="language-text">[ 三路图像 + prompt + 当前 state ] [ noisy action chunk ]
+└────────── prefix ──────────┘ └────── suffix ──────┘
+</code></pre>
+<p>它们不是普通字符串的前后缀，而是 Transformer 逻辑序列中的两个区段：</p>
+<pre><code class="language-text">prefix：题目和已知条件
+suffix：正在填写和修改的答案
+</code></pre>
+<p>具体到机器人：</p>
+<pre><code class="language-text">prefix
+├─ 三路图像 tokens：现在看到了什么
+├─ prompt tokens：任务要求做什么
+└─ state tokens：机器人当前在哪里
+
+suffix
+└─ H 个 action tokens：未来 H 步动作目前应该如何修正
+</code></pre>
+<p>suffix 的原始数据是带噪 action chunk，经 <code>action_in_proj</code> 后才成为 Action Expert 使用的 action tokens。flow timestep 也会影响 Action Expert，但 PI0.5 通过 adaRMS 注入 timestep，它不是一个普通 suffix token。</p>
+<p>两部分最重要的 attention 关系是：</p>
+<pre><code class="language-text">Prefix 看到：Prefix
+Suffix 看到：Prefix + Suffix
+</code></pre>
+<p>也就是说，Action Expert 可以根据图像、任务和当前状态修正动作；VLM prefix 不会反过来读取 noisy action，从而避免条件信息被噪声动作干扰。</p>
+<p>这条 attention mask 规则描述前向可见性。只要 expert 读取的 prefix K/V 没有 <code>stop-gradient</code>，flow loss 仍可沿它们更新 VLM。KI 的梯度边界需要另外画，详见 <a href="assets/figures/pi05_fast_ki_training.png">FAST / KI 训练图</a>。</p>
+<h2 id="4-vlm">4. 图像如何进入 VLM</h2>
+<p>三路图像都先缩放到：</p>
+<pre><code class="language-text">[B, 224, 224, 3]
+</code></pre>
+<p>当前 SigLIP 使用 <code>So400m/14</code>。每个 patch 是 <code>14x14</code>，所以每张图像形成：</p>
+<pre><code class="language-text">224 / 14 = 16
+16 x 16 = 256 个 image tokens
+</code></pre>
+<p>三路图像共约 768 个图像位置，每个位置被投影到 Gemma 2B 的 2048 维隐藏空间：</p>
+<pre><code class="language-text">每路 [B, 256, 2048]
+三路 [B, 768, 2048]
+</code></pre>
+<h2 id="5-prompt-state-vlm">5. prompt 和 state 如何进入 VLM</h2>
+<p>在 <code>discrete_state_input=True</code> 的常见 PI0.5 路径中，<code>[B, D]</code> state 这样进入 VLM：</p>
+<pre><code class="language-text">归一化 state
+  -&gt; 按 [-1, 1] 上的 256 个区间离散化
+  -&gt; 拼进文本
+  -&gt; SentencePiece tokenizer
+  -&gt; padding/truncation 到 max_token_len
+</code></pre>
+<p>文本大致为：</p>
+<pre><code class="language-text">Task: pick up the bread, State: 143 82 227 ...;
+Action:
+</code></pre>
+<p>设文本容量为 <code>L = max_token_len</code>，最终 token IDs 的 shape 为：</p>
+<pre><code class="language-text">[B, L]
+</code></pre>
+<p>经过 Gemma embedding 后为：</p>
+<pre><code class="language-text">[B, L, 2048]
+</code></pre>
+<p>图像 tokens 与 prompt/state tokens 拼成 VLM prefix。padding token 会被 mask，不参与有效注意力。</p>
+<p>原结构图中的 <code>L=256</code> 来自 BrainCo 示例配置；不是 π₀.₅的固定架构常数。核对的官方配置在 <code>pi05=True</code> 时默认取 200，还允许覆盖。若某个数据配置关闭 <code>discrete_state_input</code>，需要另查实际 state 入口，不能假定它自动切回 π₀的连续 <code>state_proj</code>。<a href="https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/src/openpi/models/pi0_config.py">官方配置</a></p>
+<h2 id="6-action_in_proj">6. <code>action_in_proj</code> 做什么</h2>
+<p>训练时真实 actions 的形状是：</p>
+<pre><code class="language-text">[B, H, D]
+</code></pre>
+<p>flow matching 先构造同形状的带噪动作 <code>x_t</code>，再执行：</p>
+<pre><code class="language-python">action_tokens = self.action_in_proj(noisy_actions)
+</code></pre>
+<p>当前 Action Expert 宽度为 1024：</p>
+<pre><code class="language-text">[B, H, D]
+  -&gt; Linear(D, 1024)
+[B, H, 1024]
+</code></pre>
+<p>注意：每一个时间步的完整 D 维动作被映射成一个 action token，不是每个关节对应一个 token。</p>
+<h2 id="7-prefix-suffix">7. Prefix 和 suffix 如何在代码中协同</h2>
+<p>PI0.5 不是“VLM 输出一个向量，再交给另一个完全独立的网络”。Gemma 2B prefix expert 与 Gemma 300M action expert 在多专家 Transformer 中协同计算：</p>
+<ul>
+<li>prefix 使用 Gemma 2B 的 2048 维权重。</li>
+<li>action suffix 使用 Gemma 300M 的 1024 维权重。</li>
+<li>两路各自产生 Q/K/V，再按序列位置参与联合 attention。</li>
+<li>Action Expert 的 query 可以关注 VLM prefix 的 K/V。</li>
+<li>attention mask 阻止 VLM prefix 反过来依赖 noisy action。</li>
+</ul>
+<p>所以 Action Expert 能读取：</p>
+<pre><code class="language-text">图像中物体在哪里
+prompt 要求做什么
+机器人当前关节状态是什么
+</code></pre>
+<p><code>action_in_proj</code> 不属于 VLM prefix，也不会把 noisy action 输入 Gemma 2B；它属于 Action Expert 的输入接口。</p>
+<p>可以把信息流总结为：</p>
+<pre><code class="language-text">VLM prefix：图像、prompt、state
+       │
+       │ 提供 attention K/V
+       ▼
+Action suffix：带噪 action tokens
+       │
+       ▼
+预测 flow velocity
+</code></pre>
+<h2 id="8-timestep-adarms">8. timestep 和 adaRMS</h2>
+<p>网络还需要知道当前动作有多“嘈杂”。flow timestep 先变成正弦/余弦向量，再通过 <code>time_mlp_in/out</code> 得到 1024 维条件：</p>
+<pre><code class="language-text">timestep t
+  -&gt; sin/cos embedding
+  -&gt; time MLP
+  -&gt; adaRMS condition
+</code></pre>
+<p>这个条件注入 Action Expert 的 RMSNorm，帮助同一个网络处理不同噪声阶段。</p>
+<h2 id="9">9. 训练：学习速度场</h2>
+<p><a href="https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/src/openpi/models/pi0.py">官方 <code>compute_loss()</code></a> 构造：</p>
+<pre><code class="language-text">真实动作 a
+随机噪声 ε
+随机时间 t
+
+x_t = t * ε + (1 - t) * a
+目标速度 u_t = ε - a
+</code></pre>
+<p>模型预测：</p>
+<pre><code class="language-text">v_t = action_out_proj(ActionExpert(...))
+</code></pre>
+<p>形状为：</p>
+<pre><code class="language-text">[B, H, 1024]
+  -&gt; Linear(1024, D)
+[B, H, D]
+</code></pre>
+<p>损失是预测速度与目标速度之间的均方误差：</p>
+<pre><code class="language-text">loss = mean((v_t - u_t)^2)
+</code></pre>
+<p>这是当前公开 π₀.₅微调的目标。使用全参或 LoRA 时，梯度可以继续进入可训练的 VLM 参数；冻结哪些参数由训练配置决定。不能从“输出来自 Action Expert”推断损失只更新 Action Expert。</p>
+<h2 id="10-action">10. 推理：从噪声生成 action</h2>
+<p>推理没有真实 action，先生成纯随机噪声：</p>
+<pre><code class="language-text">x_1 ~ Normal(0, I)，shape [B, H, D]
+</code></pre>
+<p>推理过程中，两部分的变化方式不同：</p>
+<pre><code class="language-text">prefix：图像、任务和当前 state 不变，只计算一次并缓存 K/V
+suffix：从随机噪声开始，每一步 Euler 更新后都会变化
+</code></pre>
+<p>之后 Action Expert 重复读取相同 prefix、处理最新 suffix、预测速度，并用 Euler 方法更新动作：</p>
+<pre><code class="language-text">x_t &lt;- x_t + dt * v_t
+</code></pre>
+<p>这里 <code>t=1</code> 是噪声、<code>t=0</code> 是动作，因此 <code>dt</code> 为负。默认执行 10 步，最终得到 action chunk。</p>
+<p>因此推理可以概括为：</p>
+<pre><code class="language-text">固定的题目和条件 prefix
+        +
+不断修改的答案 suffix
+        ↓
+最终 action chunk
+</code></pre>
+<h2 id="11-vlm-28d56d-state">11. VLM 如何兼容 28D/56D state</h2>
+<p>VLM 不直接接收 <code>[B, 28]</code> 或 <code>[B, 56]</code> 连续向量。不同长度的 state 会先变成包含不同数量数字的文本，最后都 padding/truncate 为：</p>
+<pre><code class="language-text">token IDs [B, max_token_len]
+</code></pre>
+<p>所以 VLM 的网络宽度不需要变化，变化的是 token 内容。结构上能够接收不代表已经理解新关节语义；模型仍需通过一致的数据顺序和训练建立对应关系。</p>
+<p>还要检查 token 是否超过 <code>max_token_len</code>，否则后部 state 可能被截断。</p>
+<h2 id="12">12. 从前向路径走到训练机制</h2>
+<p>同一段真实未来动作在完整训练方案中可以派生两种目标：FAST 编码用于 VLM 的 token 预测，加入噪声后用于 expert 的速度场预测。这是两条监督分支；是否先后训练、哪些梯度回到 VLM，是另外两个问题。</p>
+<p>下一篇 <a href="fast-ki-pi-training.html">FAST 与 KI</a> 按“动作表示 → 两种损失 → 训练阶段 → 梯度隔离 → 公开微调代码”展开。完成后应能在图上分别标出前向连接、训练目标和参数更新路径，再进入 <a href="05-train-state-jit-checkpoint.html">TrainState 与训练步</a> 验证代码行为。</p>
+          </div><nav class="reading-paths" aria-label="主题阅读路线"><div class="path-row"><b><span data-lang="zh">从示范到 VLA</span><span data-lang="en">Imitation to VLA</span></b><ol><li><a href="vla-overview-reading-map.html" title="F01 · 多模态 VLA 与模仿学习：统一研究范式"><span data-lang="zh">研究地图</span><span data-lang="en">Overview</span></a></li><li><a href="imitation-learning-behavior-cloning.html" title="IL01 · 模仿学习与 Behavior Cloning 入门"><span data-lang="zh">行为克隆</span><span data-lang="en">BC</span></a></li><li><a href="diffusion-policy-and-act.html" title="IL04 · Diffusion Policy 与 ACT：小型策略的训练和推理"><span data-lang="zh">DP / ACT</span><span data-lang="en">DP / ACT</span></a></li><li><strong aria-current="page"><span data-lang="zh">PI0.5</span><span data-lang="en">PI0.5</span></strong></li><li><a href="fast-ki-pi-training.html" title="VLA03 · FAST 与 KI：动作监督、梯度与微调"><span data-lang="zh">FAST 与 KI</span><span data-lang="en">FAST &amp; KI</span></a></li></ol></div></nav>
+          <nav class="post-pagination" aria-label="上一篇和下一篇">
+            <a href="10-flow-matching-training-inference.html">← VLA01 · Flow Matching：训练、timestep 与推理</a>
+            <a href="fast-ki-pi-training.html">VLA03 · FAST 与 KI：动作监督、梯度与微调 →</a>
+          </nav>
+        </article>
+      </main>
+    </div>
+    <footer class="blog-footer">© 2026 Xiyue Dong · Learning Journey</footer>
+  </body>
+</html>

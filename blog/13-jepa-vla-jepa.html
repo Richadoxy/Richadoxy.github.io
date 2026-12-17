@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en" data-language="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="理解 teacher/student/predictor、latent world-model supervision、leakage-free training 和联合 action loss。" />
+    <title>JEPA、World Model 与 VLA-JEPA | 董希越的学习之路</title>
+    <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/css/main.css" />
+    <link rel="stylesheet" href="../assets/css/blog.css" />
+    <script defer src="../assets/js/main.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="site-name" href="../index.html">Xiyue Dong</a>
+        <nav class="site-nav blog-top-nav" aria-label="博客导航">
+          <a href="index.html"><span data-lang="en">Blog</span><span data-lang="zh">学习之路</span></a>
+          <a href="../index.html"><span data-lang="en">Home</span><span data-lang="zh">个人主页</span></a>
+          <button class="language-toggle" type="button" aria-label="Switch language">
+            <span data-lang="en">中文</span><span data-lang="zh">EN</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <div class="article-shell">
+      <aside class="article-sidebar">
+        <a class="blog-profile" href="../index.html">
+          <img src="../assets/images/profile-xiyue.jpg" alt="董希越" />
+          <span><strong><span data-lang="en">Xiyue Dong</span><span data-lang="zh">董希越</span></strong><small>Robotics · VLA · RL</small></span>
+        </a>
+        <a class="back-to-series" href="index.html#architectures">← <span data-lang="zh">第三卷：VLA 核心架构</span><span data-lang="en">Part 3: VLA Architectures</span></a>
+        <details class="article-toc" open>
+          <summary><span data-lang="en">Contents</span><span data-lang="zh">本文目录</span></summary>
+          <div class="toc">
+<ul>
+<li><a href="#1-jepa">1. JEPA 的通用定义</a></li>
+<li><a href="#2-latent-pixels">2. 为什么预测 latent 而不是 pixels</a></li>
+<li><a href="#3-teacher-student">3. Teacher 与 Student</a></li>
+<li><a href="#4-predictor">4. Predictor 是什么</a></li>
+<li><a href="#5-world-model">5. World model 监督</a></li>
+<li><a href="#6-vla-jepa-teacher">6. VLA-JEPA 的 Teacher 路径</a></li>
+<li><a href="#7-vla-jepa-studentonline">7. VLA-JEPA 的 Student/Online 路径</a></li>
+<li><a href="#8-world-predictor-latent-action">8. World Predictor 如何使用 latent action</a></li>
+<li><a href="#9-leakage-free">9. Leakage-free 为什么重要</a></li>
+<li><a href="#10-teacher-forcing-teacher-network">10. Teacher forcing 不等于 Teacher network</a></li>
+<li><a href="#11-action-generation">11. Action generation 路径</a></li>
+<li><a href="#12">12. 两类数据和联合目标</a><ul>
+<li><a href="#human-video">Human video</a></li>
+<li><a href="#robot-demonstration">Robot demonstration</a></li>
+</ul>
+</li>
+<li><a href="#13">13. 推理时保留什么</a></li>
+<li><a href="#14-teacherstudent-rl">14. Teacher/Student 在 RL 中的其他含义</a></li>
+<li><a href="#15-vla-jepa">15. 对 VLA-JEPA 的准确总结</a></li>
+</ul>
+</div>
+
+        </details>
+      </aside>
+      <main class="article-main">
+        <article class="blog-article">
+          <p class="article-series"><span data-lang="en">Part 3: VLA Architectures</span><span data-lang="zh">第三卷：VLA 核心架构</span> · VLA06</p>
+          <h1>JEPA、World Model 与 VLA-JEPA</h1>
+          <p class="article-meta"><span data-lang="en">前沿 · August 2026 · 5 min read</span><span data-lang="zh">前沿 · 2026.08 · 约 5 分钟阅读</span></p>
+          <p class="article-deck">理解 teacher/student/predictor、latent world-model supervision、leakage-free training 和联合 action loss。</p>
+      <figure class="architecture-figure">
+        <a href="assets/figures/vla_jepa_structure.png" target="_blank" rel="noopener">
+          <img src="assets/figures/vla_jepa_structure.png" alt="VLA-JEPA 结构 / VLA-JEPA architecture" />
+        </a>
+        <figcaption>
+          <span data-lang="zh">VLA-JEPA 结构 · 点击查看大图</span><span data-lang="en">VLA-JEPA architecture · Click to enlarge</span>
+        </figcaption>
+      </figure>
+          <div class="article-content" lang="zh-CN">
+            <blockquote>
+<p>建议先读：<a href="vla-overview-reading-map.html">多模态 VLA 统一研究范式</a>与<a href="multimodal-consistency-supervision.html">多模态表示的监督配方</a>。本文属于进阶训练框架，不是初入 VLA 时必须先掌握的动作架构。</p>
+</blockquote>
+<p>JEPA 关注的不是重建每个未来像素，而是在 latent space 中预测目标表示。</p>
+<p>VLA-JEPA 则将这种预测监督引入 VLA，使视觉语言表示不仅能生成动作，还能表达与状态转移相关的动态信息。</p>
+<p>完整框图见 <a href="assets/figures/vla_jepa_structure.png">VLA-JEPA 结构</a>。</p>
+<h2 id="1-jepa">1. JEPA 的通用定义</h2>
+<p>JEPA 是 Joint-Embedding Predictive Architecture。通用结构是：</p>
+<pre><code class="language-text">可见 context
+  -&gt; Context/Online Encoder
+  -&gt; context representation
+  -&gt; Predictor
+  -&gt; predicted target latent
+           ↕ latent-space loss
+目标区域/未来数据
+  -&gt; Target Encoder
+  -&gt; target latent
+</code></pre>
+<p>target 不一定是未来：</p>
+<ul>
+<li>I-JEPA 可以预测同一图像的被遮挡区域表示；</li>
+<li>V-JEPA 可以预测视频中未来或被遮挡时空区域表示；</li>
+<li>VLA-JEPA 预测未来 world-state latent。</li>
+</ul>
+<p>因此更准确的定义是：</p>
+<blockquote>
+<p>根据可见 context 预测不可见 target 的 latent representation，而不是直接重建原始像素。</p>
+</blockquote>
+<h2 id="2-latent-pixels">2. 为什么预测 latent 而不是 pixels</h2>
+<p>像素变化可能来自：</p>
+<ul>
+<li>光照；</li>
+<li>背景；</li>
+<li>相机运动；</li>
+<li>纹理；</li>
+<li>与操作无关的人或物体。</li>
+</ul>
+<p>如果直接预测未来 pixels，loss 容易被这些高维细节支配。语义 latent 可以压缩低层噪声，更关注对象、动作和状态变化。</p>
+<p>但 latent 并不天然保证“只含正确语义”；最终学到什么仍取决于 target encoder、数据和预测任务。</p>
+<h2 id="3-teacher-student">3. Teacher 与 Student</h2>
+<p>典型 JEPA 经常有：</p>
+<pre><code class="language-text">Student/Context Encoder：处理部署可见信息，接收梯度
+Teacher/Target Encoder：产生稳定 target，不接收该 loss 的梯度
+</code></pre>
+<p>Teacher 参数来源有多种：</p>
+<ul>
+<li>student 参数的 EMA；</li>
+<li>已预训练并冻结的 encoder；</li>
+<li>更大或有 privileged information 的模型。</li>
+</ul>
+<p>因此“teacher 一定是固定预训练权重”并不是 JEPA 的通用定义。</p>
+<h2 id="4-predictor">4. Predictor 是什么</h2>
+<p>Predictor 根据 context latent 和相关条件预测 target latent：</p>
+<pre><code class="language-text">predicted_target = Predictor(context_latent, conditions)
+</code></pre>
+<p>它是 JEPA 的核心组件之一，但不一定是最终部署主干。很多 JEPA 训练结束后会丢弃 predictor，只保留学到好表示的 encoder。</p>
+<p>在 VLA-JEPA 中，world predictor 是训练辅助模块；部署 action policy 时可以移除。</p>
+<h2 id="5-world-model">5. World model 监督</h2>
+<p>world model 学习：</p>
+<pre><code class="language-text">当前/历史世界状态 + action-like condition
+  -&gt; 未来世界状态
+</code></pre>
+<p>如果在 latent space 中表示：</p>
+<pre><code class="language-text">s_t = Encoder(observation_t)
+s_hat_(t+1) = WorldPredictor(s_t, z_t)
+L_WM = distance(s_hat_(t+1), stopgrad(s_(t+1)))
+</code></pre>
+<p>这里：</p>
+<ul>
+<li><code>s_t</code> 是抽象 world-state latent；</li>
+<li><code>z_t</code> 是解释状态转移的 latent action/condition；</li>
+<li><code>s_(t+1)</code> 是 target encoder 从真实未来帧产生的监督目标；</li>
+<li>loss 不直接比较未来 RGB pixels。</li>
+</ul>
+<p>“world model 监督”就是用未来状态的真实 latent 约束模型，使中间表示包含可预测的动态结构。</p>
+<h2 id="6-vla-jepa-teacher">6. VLA-JEPA 的 Teacher 路径</h2>
+<p>论文中的 target encoder 是冻结的 V-JEPA2：</p>
+<pre><code class="language-text">training video frames I_t0:tT
+  -&gt; Frozen V-JEPA2 F
+  -&gt; world-state latents s_t0:tT
+</code></pre>
+<p>多视角特征会组合成统一 world-state representation。该路径：</p>
+<ul>
+<li>只在训练时使用；</li>
+<li>stop-gradient；</li>
+<li>不由 <code>L_WM</code> 更新；</li>
+<li>future frames 只用于构造 target。</li>
+</ul>
+<p>VLA-JEPA 不是两个同构 Qwen encoder 做 teacher/student。Qwen3-VL 是 online VLM，V-JEPA2 是异构的 frozen target encoder。</p>
+<h2 id="7-vla-jepa-studentonline">7. VLA-JEPA 的 Student/Online 路径</h2>
+<p>Qwen3-VL 只接收：</p>
+<pre><code class="language-text">当前多视角图像 I_t0
++ language instruction
++ learnable latent/action special tokens
+</code></pre>
+<p>特殊 <code>&lt;latent_i&gt;</code> token 的 hidden representations 记为：</p>
+<pre><code class="language-text">z_t0, z_t1, ..., z_t(T-1)
+</code></pre>
+<p>它们应该表达状态从一步到下一步如何变化，而不是压缩未来图像。</p>
+<h2 id="8-world-predictor-latent-action">8. World Predictor 如何使用 latent action</h2>
+<p>自回归 world predictor 接收：</p>
+<pre><code class="language-text">历史/当前 teacher world states s_t0:i
++ VLM latent actions z_t0:i
+</code></pre>
+<p>预测：</p>
+<pre><code class="language-text">s_hat_t1:i+1 = p_WM(s_t0:i, z_t0:i)
+</code></pre>
+<p>并计算：</p>
+<pre><code class="language-text">L_WM = Σ distance(s_hat_tk, stopgrad(s_tk))
+</code></pre>
+<p>因此不是直接要求：</p>
+<pre><code class="language-text">VLM hidden z_t == teacher future state s_t+1
+</code></pre>
+<p>而是要求：</p>
+<blockquote>
+<p><code>z_t</code> 必须提供足够的状态转移信息，使 world predictor 能从历史状态预测未来状态。</p>
+</blockquote>
+<h2 id="9-leakage-free">9. Leakage-free 为什么重要</h2>
+<p>如果 online VLM 同时看到未来帧，它可能把 <code>&lt;latent_i&gt;</code> 退化成“未来图像压缩包”，而不必学习动作或状态转移语义。</p>
+<p>VLA-JEPA 的约束是：</p>
+<pre><code class="language-text">未来 frames -&gt; 只能进入 frozen target path
+未来 frames -X-&gt; Qwen3-VL student
+</code></pre>
+<p>world predictor 的 time-causal mask 还保证预测某一时刻时，不能读取更未来的 target latent。</p>
+<p>这叫 leakage-free state prediction。</p>
+<h2 id="10-teacher-forcing-teacher-network">10. Teacher forcing 不等于 Teacher network</h2>
+<p>Teacher network 指提供 target 的 V-JEPA2 encoder。</p>
+<p>Teacher forcing 指训练自回归 predictor 时，使用真实历史 state latent 作为下一步输入：</p>
+<pre><code class="language-text">训练：用真实 s_t 预测 s_(t+1)
+自由 rollout：可能用预测 s_hat_t 继续预测下一步
+</code></pre>
+<p>二者只是都带 teacher 一词，概念不同。</p>
+<h2 id="11-action-generation">11. Action generation 路径</h2>
+<p>Qwen3-VL 还有一个 <code>&lt;action&gt;</code> token，其 hidden representation <code>z_a</code> 汇总：</p>
+<pre><code class="language-text">当前图像
+语言
+latent action tokens
+</code></pre>
+<p><code>z_a</code> 作为 DiT Action Head 的条件：</p>
+<pre><code class="language-text">robot state -&gt; State Encoder ------┐
+                                   ├-&gt; DiT-B -&gt; predicted flow velocity
+noisy action + flow time ----------┘
+                        ↑
+                    z_a condition
+</code></pre>
+<p>Flow loss：</p>
+<pre><code class="language-text">L_FM = MSE(v_pred, velocity_target)
+</code></pre>
+<h2 id="12">12. 两类数据和联合目标</h2>
+<h3 id="human-video">Human video</h3>
+<p>没有机器人 action label，只使用：</p>
+<pre><code class="language-text">L_WM
+</code></pre>
+<p>训练 latent action 和状态转移表示。</p>
+<h3 id="robot-demonstration">Robot demonstration</h3>
+<p>有图像、state 和 action，可以使用：</p>
+<pre><code class="language-text">L = L_FM + β L_WM
+</code></pre>
+<p>梯度关系：</p>
+<pre><code class="language-text">L_WM -&gt; world predictor + Qwen latent-action pathway
+L_FM -&gt; DiT Action Head + Qwen action-conditioning pathway
+共享 Qwen 参数同时受到两类目标影响
+Frozen V-JEPA2 永远不更新
+</code></pre>
+<h2 id="13">13. 推理时保留什么</h2>
+<p>机器人部署不需要未来视频 target，也不需要计算 world-model loss：</p>
+<pre><code class="language-text">保留：当前图像 + language -&gt; Qwen3-VL -&gt; z_a -&gt; DiT -&gt; action chunk
+
+移除：Frozen V-JEPA2 Target Encoder
+移除：World Predictor
+移除：future training video
+移除：L_WM
+</code></pre>
+<p>所以 world-model branch 的主要作用是训练表示，不是部署时在线预测未来画面或规划 rollout。</p>
+<h2 id="14-teacherstudent-rl">14. Teacher/Student 在 RL 中的其他含义</h2>
+<p>RL 中常见的 teacher/student 可能是：</p>
+<ul>
+<li>privileged teacher 使用仿真真值，student 只使用部署传感器；</li>
+<li>大 teacher policy 蒸馏到小 student policy；</li>
+<li>planner/expert 产生示范，student 模仿；</li>
+<li>target network 提供稳定 bootstrap target。</li>
+</ul>
+<p>Actor–Critic 不应简单等同于 teacher–student：Critic 评价 action，Actor 产生 action；二者有互相依赖的优化关系，但 Critic 不一定是一个固定老师。</p>
+<h2 id="15-vla-jepa">15. 对 VLA-JEPA 的准确总结</h2>
+<p>可以用下面一句话概括：</p>
+<blockquote>
+<p>冻结 V-JEPA2 将训练视频编码为 future world-state targets；Qwen3-VL 从当前图像和语言产生 latent-action representations；World Predictor 利用历史状态和这些 latent actions 预测 future latents，并以 <code>L_WM</code> 监督；机器人数据上再通过 <code>&lt;action&gt;</code> condition 和 DiT 计算 <code>L_FM</code>，两种 loss 联合训练共享 VLM，部署时只保留 VLM 与 Action Head。</p>
+</blockquote>
+<p>参考论文：<a href="https://arxiv.org/abs/2602.10098">VLA-JEPA: Enhancing Vision-Language-Action Model with Latent World Model</a>。</p>
+          </div>
+          <nav class="post-pagination" aria-label="上一篇和下一篇">
+            <a href="14-architecture-comparison-reading-guide.html">← VLA05 · PI0.5、GR00T、VLASH 与 VLA-JEPA 对照</a>
+            <a href="02-config-system.html">ENG01 · 配置与数据合同：从 YAML 到 DataConfig →</a>
+          </nav>
+        </article>
+      </main>
+    </div>
+    <footer class="blog-footer">© 2026 Xiyue Dong · Learning Journey</footer>
+  </body>
+</html>

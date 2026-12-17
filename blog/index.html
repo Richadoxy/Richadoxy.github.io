@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en" data-language="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="董希越的机器人学习笔记。从模仿学习到 VLA、工程与部署，再到触觉反馈、灵巧手强化学习与通用轨迹跟踪。" />
+    <title>机器人学习笔记 | Xiyue Dong</title>
+    <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/css/main.css" />
+    <link rel="stylesheet" href="../assets/css/blog.css" />
+    <script defer src="../assets/js/main.js"></script>
+    <script defer src="../assets/js/blog-archive.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content"><span data-lang="zh">跳到正文</span><span data-lang="en">Skip to content</span></a>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="site-name" href="../index.html">Xiyue Dong</a>
+        <nav class="site-nav blog-top-nav" aria-label="博客导航">
+          <a href="../index.html"><span data-lang="zh">个人主页</span><span data-lang="en">Home</span></a>
+          <button class="language-toggle" type="button" aria-label="Switch language"><span data-lang="zh">EN</span><span data-lang="en">中文</span></button>
+        </nav>
+      </div>
+    </header>
+    <div class="archive-shell" id="paths">
+      <aside class="archive-profile">
+        <a class="blog-profile" href="../index.html">
+          <img src="../assets/images/profile-xiyue.jpg" alt="" />
+          <span><strong><span data-lang="zh">董希越</span><span data-lang="en">Xiyue Dong</span></strong><small>HKUST (Guangzhou)</small></span>
+        </a>
+        <div class="archive-contact">
+          <a href="mailto:xdong851@connect.hkust-gz.edu.cn"><span data-lang="zh">邮件</span><span data-lang="en">Email</span></a> ·
+          <a href="https://github.com/Richadoxy" rel="me noreferrer">GitHub</a>
+        </div>
+        <nav class="archive-filters" aria-label="分卷目录">
+          <a class="archive-filter" href="#catalog"><span data-lang="zh">全部笔记</span><span data-lang="en">All notes</span><small>48</small></a>
+          <a class="archive-filter" href="#foundations"><span data-lang="zh">基础概念</span><span data-lang="en">Foundations</span><small>5</small></a><a class="archive-filter" href="#imitation"><span data-lang="zh">模仿学习</span><span data-lang="en">Imitation Learning</span><small>5</small></a><a class="archive-filter" href="#architectures"><span data-lang="zh">VLA 架构</span><span data-lang="en">VLA Architectures</span><small>6</small></a><a class="archive-filter" href="#engineering"><span data-lang="zh">训练工程</span><span data-lang="en">Engineering</span><small>5</small></a><a class="archive-filter" href="#runtime"><span data-lang="zh">推理部署</span><span data-lang="en">Runtime</span><small>3</small></a><a class="archive-filter" href="#tactile"><span data-lang="zh">触觉 VLA</span><span data-lang="en">Tactile VLA</span><small>14</small></a><a class="archive-filter" href="#reinforcement"><span data-lang="zh">强化学习</span><span data-lang="en">RL</span><small>10</small></a>
+        </nav>
+      </aside>
+      <main class="archive-main" id="main-content">
+        <header class="archive-intro">
+          <h1><span data-lang="zh">机器人学习笔记</span><span data-lang="en">Robot learning notes</span></h1>
+          <p><span data-lang="zh">七卷笔记按主题编排，编号是卷内顺序。可以沿下面的路线跨卷阅读，也可以直接查找文章。</span><span data-lang="en">Notes in Chinese, organized by topic. Follow a reading path across volumes or browse the full index.</span></p>
+        </header>
+        <article class="featured-note" lang="zh-CN">
+          <p class="eyebrow"><span data-lang="zh">研究随笔</span><span data-lang="en">Featured essay</span> · RL10 · 2026.12</p>
+          <h2><a href="universal-manipulation-tracker.html">从 SONIC 到灵巧手，谈通用轨迹跟踪的边界 <span aria-hidden="true">→</span></a></h2>
+          <p>手抬起来了，杯子却还在桌上。从拿杯子到接球，看看一个通用 Tracker 需要哪些参考和反馈，以及如何检验它能否应对没练过的动作组合。</p>
+        </article>
+        <nav class="reading-paths" aria-label="主题阅读路线"><div class="path-row"><b><span data-lang="zh">从示范到 VLA</span><span data-lang="en">Imitation to VLA</span></b><ol><li><a href="vla-overview-reading-map.html" title="F01 · 多模态 VLA 与模仿学习：统一研究范式"><span data-lang="zh">研究地图</span><span data-lang="en">Overview</span></a></li><li><a href="imitation-learning-behavior-cloning.html" title="IL01 · 模仿学习与 Behavior Cloning 入门"><span data-lang="zh">行为克隆</span><span data-lang="en">BC</span></a></li><li><a href="diffusion-policy-and-act.html" title="IL04 · Diffusion Policy 与 ACT：小型策略的训练和推理"><span data-lang="zh">DP / ACT</span><span data-lang="en">DP / ACT</span></a></li><li><a href="04-pi05-architecture.html" title="VLA02 · PI0.5：前向结构与 Action Expert"><span data-lang="zh">PI0.5</span><span data-lang="en">PI0.5</span></a></li><li><a href="fast-ki-pi-training.html" title="VLA03 · FAST 与 KI：动作监督、梯度与微调"><span data-lang="zh">FAST 与 KI</span><span data-lang="en">FAST &amp; KI</span></a></li></ol></div><div class="path-row"><b><span data-lang="zh">从训练到部署</span><span data-lang="en">Training to deployment</span></b><ol><li><a href="02-config-system.html" title="ENG01 · 配置与数据合同：从 YAML 到 DataConfig"><span data-lang="zh">配置</span><span data-lang="en">Config</span></a></li><li><a href="03-data-pipeline-and-batch.html" title="ENG02 · 从 Dataset 到 Batch"><span data-lang="zh">数据</span><span data-lang="en">Data</span></a></li><li><a href="01-train-entry-and-jax.html" title="ENG03 · JAX 训练入口"><span data-lang="zh">训练循环</span><span data-lang="en">Training</span></a></li><li><a href="vla-online-runtime-sync-async.html" title="RUN01 · VLA 在线执行：同步、异步与 Action Chunk 调度"><span data-lang="zh">在线执行</span><span data-lang="en">Runtime</span></a></li><li><a href="12-vlash-principles-async-runtime.html" title="RUN02 · VLASH：Temporal Offset 与异步执行"><span data-lang="zh">异步推理</span><span data-lang="en">VLASH</span></a></li></ol></div><div class="path-row"><b><span data-lang="zh">触觉与闭环</span><span data-lang="en">Tactile feedback</span></b><ol><li><a href="tactile-input-representation.html" title="TOUCH10 · 从原始触觉到策略条件"><span data-lang="zh">传感器输入</span><span data-lang="en">Sensors</span></a></li><li><a href="cgp-contact-grounded-policy.html" title="TOUCH11 · CGP 精读：状态、触觉与接触一致的控制"><span data-lang="zh">接触控制</span><span data-lang="en">Contact</span></a></li><li><a href="policy-memory-and-object-centric-tactile-state.html" title="TOUCH12 · 策略记忆：从历史观测到对象级触觉状态"><span data-lang="zh">对象记忆</span><span data-lang="en">Memory</span></a></li><li><a href="tactile-memory-experiment-design.html" title="TOUCH13 · 触觉记忆的实验设计：从假设到控制证据"><span data-lang="zh">实验设计</span><span data-lang="en">Experiments</span></a></li></ol></div><div class="path-row"><b><span data-lang="zh">灵巧手 RL 入门</span><span data-lang="en">Dexterous RL</span></b><ol><li><a href="dexterous-rl-overview.html" title="RL01 · 灵巧手强化学习：研究范式与学习地图"><span data-lang="zh">学习地图</span><span data-lang="en">Overview</span></a></li><li><a href="rl-basics-and-training-loop.html" title="RL02 · RL 基础：从 Actor–Critic 到 PPO 的数据、目标与梯度"><span data-lang="zh">PPO</span><span data-lang="en">PPO</span></a></li><li><a href="teacher-student-and-sim-to-real.html" title="RL03 · Teacher–Student：策略蒸馏、特权信息与部署"><span data-lang="zh">策略蒸馏</span><span data-lang="en">Distillation</span></a></li><li><a href="hora-paper-walkthrough.html" title="RL04 · HORA 精讲：从特权 PPO 策略到本体感知在线适应"><span data-lang="zh">HORA</span><span data-lang="en">HORA</span></a></li><li><a href="rl-experiment-reading.html" title="RL05 · RL 实验阅读：从指标、分布到消融证据"><span data-lang="zh">读实验</span><span data-lang="en">Evaluation</span></a></li></ol></div><div class="path-row"><b><span data-lang="zh">从抓取到跟踪</span><span data-lang="en">Grasping to tracking</span></b><ol><li><a href="unidexgrasp-paper-walkthrough.html" title="RL06 · UniDexGrasp 精读：从多样抓姿生成到目标条件策略"><span data-lang="zh">目标抓姿</span><span data-lang="en">Grasp pose</span></a></li><li><a href="simtoolreal-paper-walkthrough.html" title="RL07 · SimToolReal 精读：先学会控制工具，再用视频指定任务"><span data-lang="zh">工具位姿</span><span data-lang="en">Tool motion</span></a></li><li><a href="adadextrack-paper-walkthrough.html" title="RL08 · AdaDexTrack 精读：先学会跟踪，再根据执行状态调整"><span data-lang="zh">手物跟踪</span><span data-lang="en">Hand &amp; object</span></a></li><li><a href="universal-manipulation-tracker.html" title="RL10 · 从 SONIC 到灵巧手，谈通用轨迹跟踪的边界"><span data-lang="zh">通用 Tracker</span><span data-lang="en">Generalization</span></a></li></ol></div></nav>
+        <div class="archive-tools" id="catalog">
+          <h2><span data-lang="zh">文章目录</span><span data-lang="en">Index</span></h2>
+          <form role="search" hidden>
+            <label for="archive-search"><span data-lang="zh">搜索</span><span data-lang="en">Search</span></label>
+            <input type="search" id="archive-search" placeholder="PPO, RL08, 触觉…" />
+            <output for="archive-search" aria-live="polite"></output>
+          </form>
+        </div>
+        <section class="archive-series" id="foundations" aria-labelledby="heading-foundations">
+          <h2 id="heading-foundations"><span data-lang="zh">第一卷：基础概念</span><span data-lang="en">Part 1: Foundations</span></h2>
+          <p class="archive-series-description" lang="zh-CN">先建立多模态策略的研究范式，理解表示、监督与 Policy 融合；视觉状态估计分支补齐位姿、坐标标定和 FoundationPose。</p>
+          <div class="archive-list"><article class="archive-post">
+              <h3 lang="zh-CN"><a href="vla-overview-reading-map.html"><span class="archive-category">F01</span> 多模态 VLA 与模仿学习：统一研究范式</a></h3>
+              <p class="archive-summary" lang="zh-CN">从数据、表示、对齐、任务融合、动作生成到闭环执行，先建立阅读和研究多模态策略的总地图。</p>
+              <p class="archive-date">2026.09 · 入门 · <span data-lang="zh">15 分钟</span><span data-lang="en">15 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="multimodal-encoder-alignment-infonce.html"><span class="archive-category">F02</span> 从原始模态到公共语义空间</a></h3>
+              <p class="archive-summary" lang="zh-CN">串联 token、encoder、ViT、CLIP、CLS/readout、projector、语义锚点与 InfoNCE，理解多模态表示怎样建立共同坐标。</p>
+              <p class="archive-date">2026.09 · 核心 · <span data-lang="zh">11 分钟</span><span data-lang="en">11 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="multimodal-consistency-supervision.html"><span class="archive-category">F03</span> 多模态表示的监督配方</a></h3>
+              <p class="archive-summary" lang="zh-CN">统一跨模态对齐、时间连续性、增强或遮挡一致性，并说明 reconstruction、future prediction 与任务监督的分工。</p>
+              <p class="archive-date">2026.09 · 核心 · <span data-lang="zh">14 分钟</span><span data-lang="en">14 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="19-attention-openclip-tactile-groot.html"><span class="archive-category">F04</span> 从对齐表示到 Policy 融合</a></h3>
+              <p class="archive-summary" lang="zh-CN">把 Transformer 基础放回策略数据流，系统理解 self/cross/joint attention、readout、projector、gate、AdaNorm 与 Action Head。</p>
+              <p class="archive-date">2026.09 · 核心 · <span data-lang="zh">19 分钟</span><span data-lang="en">19 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="visual-state-estimation-and-foundationpose.html"><span class="archive-category">F05</span> 视觉状态估计：从 6D 位姿到 FoundationPose</a></h3>
+              <p class="archive-summary" lang="zh-CN">从位置与朝向、RGB-D、mesh 和坐标标定入门，理解 FoundationPose 的估计与跟踪，以及它如何为 RL 提供部署观测。</p>
+              <p class="archive-date">2026.11 · 入门 · <span data-lang="zh">8 分钟</span><span data-lang="en">8 min</span></p>
+            </article></div>
+          <a class="archive-back" href="#paths"><span data-lang="zh">回到阅读路线</span><span data-lang="en">Reading paths</span> ↑</a>
+        </section><section class="archive-series" id="imitation" aria-labelledby="heading-imitation">
+          <h2 id="heading-imitation"><span data-lang="zh">第二卷：模仿学习</span><span data-lang="en">Part 2: Imitation Learning</span></h2>
+          <p class="archive-series-description" lang="zh-CN">从示范与 Behavior Cloning 出发，连接机器人数据、DP / ACT、概率生成目标与少步采样。</p>
+          <div class="archive-list"><article class="archive-post">
+              <h3 lang="zh-CN"><a href="imitation-learning-behavior-cloning.html"><span class="archive-category">IL01</span> 模仿学习与 Behavior Cloning 入门</a></h3>
+              <p class="archive-summary" lang="zh-CN">从 demonstration、policy 和 BC 出发，理解闭环分布偏移，以及 DAgger 如何为学习者访问的状态补充专家标签。</p>
+              <p class="archive-date">2026.09 · 入门 · <span data-lang="zh">5 分钟</span><span data-lang="en">5 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="robot-data-action-semantics.html"><span class="archive-category">IL02</span> 机器人数据：Observation、Action 与时间窗口</a></h3>
+              <p class="archive-summary" lang="zh-CN">统一 state/action 语义、episode、action chunk、horizon、控制频率、归一化和 mask。</p>
+              <p class="archive-date">2026.09 · 入门 · <span data-lang="zh">3 分钟</span><span data-lang="en">3 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="action-generation-mse-token-diffusion-flow.html"><span class="archive-category">IL03</span> 动作生成方法：从连续回归到概率生成</a></h3>
+              <p class="archive-summary" lang="zh-CN">串联回归、自回归、CVAE、GAN、扩散、Flow Matching 与生成一致性，区分训练目标、采样和执行。</p>
+              <p class="archive-date">2026.09 · 进阶 · <span data-lang="zh">17 分钟</span><span data-lang="en">17 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="diffusion-policy-and-act.html"><span class="archive-category">IL04</span> Diffusion Policy 与 ACT：小型策略的训练和推理</a></h3>
+              <p class="archive-summary" lang="zh-CN">从 DP 去噪到 ACT 动作生成，用示范例子、分布图和梯度表解释 CVAE、先验、后验、KL 与训练推理的区别。</p>
+              <p class="archive-date">2026.10 · 核心 · <span data-lang="zh">24 分钟</span><span data-lang="en">24 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="generative-consistency-and-sampling-distillation.html"><span class="archive-category">IL05</span> 生成一致性与采样蒸馏：从多步到少步生成</a></h3>
+              <p class="archive-summary" lang="zh-CN">理解生成轨迹、端点一致性、边界条件和 teacher/student，以及少步生成与闭环反馈的关系。</p>
+              <p class="archive-date">2026.10 · 进阶 · <span data-lang="zh">14 分钟</span><span data-lang="en">14 min</span></p>
+            </article></div>
+          <a class="archive-back" href="#paths"><span data-lang="zh">回到阅读路线</span><span data-lang="en">Reading paths</span> ↑</a>
+        </section><section class="archive-series" id="architectures" aria-labelledby="heading-architectures">
+          <h2 id="heading-architectures"><span data-lang="zh">第三卷：VLA 核心架构</span><span data-lang="en">Part 3: VLA Architectures</span></h2>
+          <p class="archive-series-description" lang="zh-CN">从 Flow Matching 与 PI0.5 前向结构进入 FAST/KI 的动作监督和梯度路径，再对照 GR00T、VLASH 与 VLA-JEPA。</p>
+          <div class="archive-list"><article class="archive-post">
+              <h3 lang="zh-CN"><a href="10-flow-matching-training-inference.html"><span class="archive-category">VLA01</span> Flow Matching：训练、timestep 与推理</a></h3>
+              <p class="archive-summary" lang="zh-CN">从插值路径、velocity target 和 timestep condition 出发，区分训练采样与推理积分。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">7 分钟</span><span data-lang="en">7 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="04-pi05-architecture.html"><span class="archive-category">VLA02</span> PI0.5：前向结构与 Action Expert</a></h3>
+              <p class="archive-summary" lang="zh-CN">拆解 Prefix、Action Expert、联合 attention 与连续动作路径，再连接 FAST/KI 训练专题。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">6 分钟</span><span data-lang="en">6 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="fast-ki-pi-training.html"><span class="archive-category">VLA03</span> FAST 与 KI：动作监督、梯度与微调</a></h3>
+              <p class="archive-summary" lang="zh-CN">连接动作 token、双损失、两阶段与联合训练，区分 KI、冻结、LoRA 和官方 openpi 微调。</p>
+              <p class="archive-date">2026.10 · 核心 · <span data-lang="zh">11 分钟</span><span data-lang="en">11 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="11-groot-dit-architecture.html"><span class="archive-category">VLA04</span> GR00T：VLM Memory 与 DiT Action Head</a></h3>
+              <p class="archive-summary" lang="zh-CN">梳理 VLM memory、state/action encoders、AlternateVLDiT、AdaLN 与 action decoder 的数据流。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">4 分钟</span><span data-lang="en">4 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="14-architecture-comparison-reading-guide.html"><span class="archive-category">VLA05</span> PI0.5、GR00T、VLASH 与 VLA-JEPA 对照</a></h3>
+              <p class="archive-summary" lang="zh-CN">把架构、异步框架和 world-model supervision 放到正确层级，并形成统一比较坐标。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">5 分钟</span><span data-lang="en">5 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="13-jepa-vla-jepa.html"><span class="archive-category">VLA06</span> JEPA、World Model 与 VLA-JEPA</a></h3>
+              <p class="archive-summary" lang="zh-CN">理解 teacher/student/predictor、latent world-model supervision、leakage-free training 和联合 action loss。</p>
+              <p class="archive-date">2026.08 · 前沿 · <span data-lang="zh">5 分钟</span><span data-lang="en">5 min</span></p>
+            </article></div>
+          <a class="archive-back" href="#paths"><span data-lang="zh">回到阅读路线</span><span data-lang="en">Reading paths</span> ↑</a>
+        </section><section class="archive-series" id="engineering" aria-labelledby="heading-engineering">
+          <h2 id="heading-engineering"><span data-lang="zh">第四卷：OpenPI / BrainCo 工程实践</span><span data-lang="en">Part 4: OpenPI / BrainCo Engineering</span></h2>
+          <p class="archive-series-description" lang="zh-CN">从配置、数据和 JAX 训练闭环进入 28D/56D 双臂双手改造。</p>
+          <div class="archive-list"><article class="archive-post">
+              <h3 lang="zh-CN"><a href="02-config-system.html"><span class="archive-category">ENG01</span> 配置与数据合同：从 YAML 到 DataConfig</a></h3>
+              <p class="archive-summary" lang="zh-CN">理解 YAML 如何展开成 TrainConfig、DataConfig，以及 BrainCo policy 层如何定义机器人数据语义。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">2 分钟</span><span data-lang="en">2 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="03-data-pipeline-and-batch.html"><span class="archive-category">ENG02</span> 从 Dataset 到 Batch</a></h3>
+              <p class="archive-summary" lang="zh-CN">跟踪一条 LeRobot 样本经过 transform、collate 和 sharding，最终成为模型训练 batch 的全过程。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">2 分钟</span><span data-lang="en">2 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="01-train-entry-and-jax.html"><span class="archive-category">ENG03</span> JAX 训练入口</a></h3>
+              <p class="archive-summary" lang="zh-CN">从 scripts/train.py 出发，梳理编译缓存、PRNG、mesh、sharding、checkpoint 与训练循环。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">2 分钟</span><span data-lang="en">2 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="05-train-state-jit-checkpoint.html"><span class="archive-category">ENG04</span> TrainState、JIT 与 Checkpoint</a></h3>
+              <p class="archive-summary" lang="zh-CN">理解参数初始化、优化器状态、JIT 编译边界、分片方式以及训练恢复流程。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">3 分钟</span><span data-lang="en">3 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="06-action-dimensions-28d-56d.html"><span class="archive-category">ENG05</span> 28D/56D 双臂双手改造案例</a></h3>
+              <p class="archive-summary" lang="zh-CN">记录动作空间改变后投影、mask、归一化、权重加载和部署合同的连锁变化。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">3 分钟</span><span data-lang="en">3 min</span></p>
+            </article></div>
+          <a class="archive-back" href="#paths"><span data-lang="zh">回到阅读路线</span><span data-lang="en">Reading paths</span> ↑</a>
+        </section><section class="archive-series" id="runtime" aria-labelledby="heading-runtime">
+          <h2 id="heading-runtime"><span data-lang="zh">第五卷：推理与部署</span><span data-lang="en">Part 5: Runtime and Deployment</span></h2>
+          <p class="archive-series-description" lang="zh-CN">理解在线延迟、同步与异步执行、chunk handoff，以及 VLASH 的时间对齐方法。</p>
+          <div class="archive-list"><article class="archive-post">
+              <h3 lang="zh-CN"><a href="vla-online-runtime-sync-async.html"><span class="archive-category">RUN01</span> VLA 在线执行：同步、异步与 Action Chunk 调度</a></h3>
+              <p class="archive-summary" lang="zh-CN">从端到端延迟、active/pending chunk 和 handoff 出发，建立在线部署的时间轴。</p>
+              <p class="archive-date">2026.09 · 入门 · <span data-lang="zh">2 分钟</span><span data-lang="en">2 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="12-vlash-principles-async-runtime.html"><span class="archive-category">RUN02</span> VLASH：Temporal Offset 与异步执行</a></h3>
+              <p class="archive-summary" lang="zh-CN">理解 offset augmentation、future state、异步 inference/actor 通信与 chunk handoff。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">5 分钟</span><span data-lang="en">5 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="07-vlash-integration.html"><span class="archive-category">RUN03</span> VLASH 在 BrainCo-IL 中的集成</a></h3>
+              <p class="archive-summary" lang="zh-CN">以当前代码为准，区分已经实现的 temporal offset/future-state condition 与尚未实现的 shared-prefix 多分支训练。</p>
+              <p class="archive-date">2026.08 · 进阶 · <span data-lang="zh">2 分钟</span><span data-lang="en">2 min</span></p>
+            </article></div>
+          <a class="archive-back" href="#paths"><span data-lang="zh">回到阅读路线</span><span data-lang="en">Reading paths</span> ↑</a>
+        </section><section class="archive-series" id="tactile" aria-labelledby="heading-tactile">
+          <h2 id="heading-tactile"><span data-lang="zh">第六卷：触觉表征与触觉 VLA</span><span data-lang="en">Part 6: Tactile Representation and VLA</span></h2>
+          <p class="archive-series-description" lang="zh-CN">连接触觉输入、跨模态表示、动作与闭环反馈，再进入 CGP、对象级记忆和实验设计；阅读地图提供基础与论文两条路线。</p>
+          <div class="archive-list"><article class="archive-post">
+              <h3 lang="zh-CN"><a href="16-tactile-vla-reading-guide.html"><span class="archive-category">TOUCH00</span> 触觉 VLA 与模仿学习阅读地图</a></h3>
+              <p class="archive-summary" lang="zh-CN">按表征与数据、Language-Action、力控闭环、灵巧手和前沿专题，组织触觉 VLA 的渐进阅读顺序。</p>
+              <p class="archive-date">2026.09 · 入门 · <span data-lang="zh">13 分钟</span><span data-lang="en">13 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="15-tvl-touch-vision-language-alignment.html"><span class="archive-category">TOUCH01</span> TVL 精读：从触觉表征到 LLaMA</a></h3>
+              <p class="archive-summary" lang="zh-CN">从 DIGIT 触觉输入出发，串联 CLIP 对齐、InfoNCE、跨模态检索、projector、gate 与 LLaMA 多模态生成。</p>
+              <p class="archive-date">2026.09 · 进阶 · <span data-lang="zh">11 分钟</span><span data-lang="en">11 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="18-anytouch-unified-tactile-representation.html"><span class="archive-category">TOUCH02</span> AnyTouch 精读：统一静态—动态多传感器触觉表征</a></h3>
+              <p class="archive-summary" lang="zh-CN">从TacQuad多传感器数据出发，拆解静态—动态统一输入、遮挡重建、跨模态对齐、Universal Sensor Token与跨传感器匹配。</p>
+              <p class="archive-date">2026.09 · 进阶 · <span data-lang="zh">13 分钟</span><span data-lang="en">13 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="17-octopi-tactile-property-reasoning.html"><span class="archive-category">TOUCH03</span> Octopi 精读：从触觉属性到大模型物理推理</a></h3>
+              <p class="archive-summary" lang="zh-CN">从 PHYSICLEAR 人工属性标注出发，拆解 CLIP 触觉编码器、Vicuna 接入、三阶段训练、OPD 中间描述与零样本 PSR。</p>
+              <p class="archive-date">2026.09 · 进阶 · <span data-lang="zh">15 分钟</span><span data-lang="en">15 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="20-beyond-sight-fuse-multimodal-policy.html"><span class="archive-category">TOUCH04</span> Beyond Sight 精读：用语言把触觉与音频接入通用机器人策略</a></h3>
+              <p class="archive-summary" lang="zh-CN">从Octo与PaliGemma两类backbone出发，拆解FuSe的异构传感器token融合、action readout、语言对比与生成监督，以及真实机器人实验。</p>
+              <p class="archive-date">2026.09 · 进阶 · <span data-lang="zh">21 分钟</span><span data-lang="en">21 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="vla-touch-dual-level-tactile-feedback.html"><span class="archive-category">TOUCH05</span> VLA-Touch 精读：高层触觉规划与低层动作修正</a></h3>
+              <p class="archive-summary" lang="zh-CN">拆解外挂在 RDT 外部的双层触觉反馈：结构化触觉辅助 GPT-4o 规划，连续触觉通过 Interpolant Controller 修正动作。</p>
+              <p class="archive-date">2026.09 · 前沿 · <span data-lang="zh">18 分钟</span><span data-lang="en">18 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="omnivtla-semantic-aligned-tactile-sensing.html"><span class="archive-category">TOUCH06</span> OmniVTLA 精读：语义对齐触觉感知接入 π0</a></h3>
+              <p class="archive-summary" lang="zh-CN">从 ObjTac 和 SA-ViT 预训练出发，分析双触觉 encoder、prefix token 融合、flow matching 与多种机器人本体实验。</p>
+              <p class="archive-date">2026.09 · 前沿 · <span data-lang="zh">18 分钟</span><span data-lang="en">18 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="tactile-vla-physical-knowledge-force-control.html"><span class="archive-category">TOUCH07</span> Tactile-VLA 精读：物理知识、力动作与混合控制</a></h3>
+              <p class="archive-summary" lang="zh-CN">分析触觉历史 token、Tactile-Aware Action Expert、位置—力混合控制，以及 CoT 纠错循环的能力与边界。</p>
+              <p class="archive-date">2026.09 · 前沿 · <span data-lang="zh">20 分钟</span><span data-lang="en">20 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="rdp-reactive-diffusion-policy.html"><span class="archive-category">TOUCH08</span> RDP 精读：动作块中的触觉闭环与示范质量</a></h3>
+              <p class="archive-summary" lang="zh-CN">从 Fig. 5 的反馈时序和 Fig. 6 的两阶段训练出发，理解慢速潜在扩散、快速触觉解码、TactAR 数据采集及示范质量边界。</p>
+              <p class="archive-date">2026.10 · 前沿 · <span data-lang="zh">13 分钟</span><span data-lang="en">13 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="trex-tactile-reactive-dexterous-manipulation.html"><span class="archive-category">TOUCH09</span> T-Rex 精读：高频触觉反应与级联 Flow Matching</a></h3>
+              <p class="archive-summary" lang="zh-CN">从三专家 MoT、future-latent queries 和时空触觉编码出发，拆解低频视觉规划、高频触觉修正、KV 缓存与分段 Flow Matching。</p>
+              <p class="archive-date">2026.09 · 前沿 · <span data-lang="zh">20 分钟</span><span data-lang="en">20 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="tactile-input-representation.html"><span class="archive-category">TOUCH10</span> 从原始触觉到策略条件</a></h3>
+              <p class="archive-summary" lang="zh-CN">从压阻、三维力和视触觉出发，连接标定、数值 atlas、区域 token、时间对齐与条件融合。</p>
+              <p class="archive-date">2026.10 · 核心 · <span data-lang="zh">12 分钟</span><span data-lang="en">12 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="cgp-contact-grounded-policy.html"><span class="archive-category">TOUCH11</span> CGP 精读：状态、触觉与接触一致的控制</a></h3>
+              <p class="archive-summary" lang="zh-CN">区分未来机器人状态、触觉 latent 和控制命令，拆解联合扩散、接触映射及 Visuotactile DP 对照。</p>
+              <p class="archive-date">2026.10 · 进阶 · <span data-lang="zh">17 分钟</span><span data-lang="en">17 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="policy-memory-and-object-centric-tactile-state.html"><span class="archive-category">TOUCH12</span> 策略记忆：从历史观测到对象级触觉状态</a></h3>
+              <p class="archive-summary" lang="zh-CN">串联滑窗、GRU、缓存和 memory tokens，再理解遮挡中的身份 anchor、动态 slot 与接触归属。</p>
+              <p class="archive-date">2026.10 · 进阶 · <span data-lang="zh">16 分钟</span><span data-lang="en">16 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="tactile-memory-experiment-design.html"><span class="archive-category">TOUCH13</span> 触觉记忆的实验设计：从假设到控制证据</a></h3>
+              <p class="archive-summary" lang="zh-CN">把数据、辅助监督、公平 baseline、遮挡扰动和联合成功指标连接成可验证的研究过程。</p>
+              <p class="archive-date">2026.10 · 实践 · <span data-lang="zh">15 分钟</span><span data-lang="en">15 min</span></p>
+            </article></div>
+          <a class="archive-back" href="#paths"><span data-lang="zh">回到阅读路线</span><span data-lang="en">Reading paths</span> ↑</a>
+        </section><section class="archive-series" id="reinforcement" aria-labelledby="heading-reinforcement">
+          <h2 id="heading-reinforcement"><span data-lang="zh">第七卷：强化学习与灵巧操作</span><span data-lang="en">Part 7: Reinforcement Learning and Dexterity</span></h2>
+          <p class="archive-series-description" lang="zh-CN">从 PPO 与策略蒸馏入门，读懂抓取、工具控制和手物跟踪。最后对照 ADEPT 与通用跟踪随笔，区分迁移预训练能力和直接执行新参考。</p>
+          <div class="archive-list"><article class="archive-post">
+              <h3 lang="zh-CN"><a href="dexterous-rl-overview.html"><span class="archive-category">RL01</span> 灵巧手强化学习：研究范式与学习地图</a></h3>
+              <p class="archive-summary" lang="zh-CN">从知识树区分学习信号、网络、PPO 与训练框架，再通过五篇精读连接适应、抓取、工具控制、跟踪与预训练迁移。</p>
+              <p class="archive-date">2026.10 · 入门 · <span data-lang="zh">17 分钟</span><span data-lang="en">17 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="rl-basics-and-training-loop.html"><span class="archive-category">RL02</span> RL 基础：从 Actor–Critic 到 PPO 的数据、目标与梯度</a></h3>
+              <p class="archive-summary" lang="zh-CN">先用数值例子理解 Actor、Critic 和优势计算，再区分 MLP 与 LSTM，逐步连接回报、GAE、PPO 与参数更新。</p>
+              <p class="archive-date">2026.10 · 核心 · <span data-lang="zh">25 分钟</span><span data-lang="en">25 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="teacher-student-and-sim-to-real.html"><span class="archive-category">RL03</span> Teacher–Student：策略蒸馏、特权信息与部署</a></h3>
+              <p class="archive-summary" lang="zh-CN">用五步流程理解 DAgger 的执行、标注、聚合与更新，再连接动作与 latent 蒸馏、其他应用及五篇论文的部署观测。</p>
+              <p class="archive-date">2026.10 · 进阶 · <span data-lang="zh">25 分钟</span><span data-lang="en">25 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="hora-paper-walkthrough.html"><span class="archive-category">RL04</span> HORA 精讲：从特权 PPO 策略到本体感知在线适应</a></h3>
+              <p class="archive-summary" lang="zh-CN">将 RL 通识落实到 HORA 的三阶段网络、历史适应、控制接口与对照实验，区分论文设计和公开代码实现。</p>
+              <p class="archive-date">2026.10 · 精读 · <span data-lang="zh">22 分钟</span><span data-lang="en">22 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="rl-experiment-reading.html"><span class="archive-category">RL05</span> RL 实验阅读：从指标、分布到消融证据</a></h3>
+              <p class="archive-summary" lang="zh-CN">区分方法比较、结构与监督消融、课程和输入鲁棒性，理解成功率、条件误差、多样性与随机种子的证据边界。</p>
+              <p class="archive-date">2026.10 · 基础 · <span data-lang="zh">12 分钟</span><span data-lang="en">12 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="unidexgrasp-paper-walkthrough.html"><span class="archive-category">RL06</span> UniDexGrasp 精读：从多样抓姿生成到目标条件策略</a></h3>
+              <p class="archive-summary" lang="zh-CN">沿 Fig. 2、Fig. 3 串联 IPDF、Glow、接触优化、PPO Teacher 与 DAgger Student，再用六张框图拆解训练、实验和消融。</p>
+              <p class="archive-date">2026.10 · 精读 · <span data-lang="zh">32 分钟</span><span data-lang="en">32 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="simtoolreal-paper-walkthrough.html"><span class="archive-category">RL07</span> SimToolReal 精读：先学会控制工具，再用视频指定任务</a></h3>
+              <p class="archive-summary" lang="zh-CN">从训练与视频的分工讲起，拆开 LSTM Actor、140 维观测和真实感知，再对照 HORA、UniDexGrasp 理解泛化与实验边界。</p>
+              <p class="archive-date">2026.10 · 精读 · <span data-lang="zh">17 分钟</span><span data-lang="en">17 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="adadextrack-paper-walkthrough.html"><span class="archive-category">RL08</span> AdaDexTrack 精读：先学会跟踪，再根据执行状态调整</a></h3>
+              <p class="archive-summary" lang="zh-CN">从参考轨迹、PPO 专家与 BC 通用 Tracker 讲起，拆开三种调制、273 维训练／部署观测、域随机化和消融证据。</p>
+              <p class="archive-date">2026.11 · 精读 · <span data-lang="zh">17 分钟</span><span data-lang="en">17 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="adept-paper-walkthrough.html"><span class="archive-category">RL09</span> ADEPT 精讲：沿 Fig. 2 理解预训练、后训练与感知蒸馏</a></h3>
+              <p class="archive-summary" lang="zh-CN">沿 Fig. 2 拆开 PPO 预训练、BC 迁移、Critic 预热、继续 RL 和感知 Student，逐阶段看清观测、网络与参数更新。</p>
+              <p class="archive-date">2026.11 · 精读 · <span data-lang="zh">15 分钟</span><span data-lang="en">15 min</span></p>
+            </article><article class="archive-post">
+              <h3 lang="zh-CN"><a href="universal-manipulation-tracker.html"><span class="archive-category">RL10</span> 从 SONIC 到灵巧手，谈通用轨迹跟踪的边界</a></h3>
+              <p class="archive-summary" lang="zh-CN">手抬起来了，杯子却还在桌上。从拿杯子到接球，看看一个通用 Tracker 需要哪些参考和反馈，以及如何检验它能否应对没练过的动作组合。</p>
+              <p class="archive-date">2026.12 · 随笔 · <span data-lang="zh">8 分钟</span><span data-lang="en">8 min</span></p>
+            </article></div>
+          <a class="archive-back" href="#paths"><span data-lang="zh">回到阅读路线</span><span data-lang="en">Reading paths</span> ↑</a>
+        </section>
+        <p class="archive-empty" hidden><span data-lang="zh">没有匹配的文章。试试其他关键词或切换到全部笔记。</span><span data-lang="en">No matching notes. Try another keyword or select All notes.</span></p>
+      </main>
+    </div>
+    <footer class="blog-footer">© 2026 Xiyue Dong · Learning Journey</footer>
+  </body>
+</html>

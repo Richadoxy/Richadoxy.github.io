@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en" data-language="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="串联 token、encoder、ViT、CLIP、CLS/readout、projector、语义锚点与 InfoNCE，理解多模态表示怎样建立共同坐标。" />
+    <title>从原始模态到公共语义空间 | 董希越的学习之路</title>
+    <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/css/main.css" />
+    <link rel="stylesheet" href="../assets/css/blog.css" />
+    <script defer src="../assets/js/main.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="site-name" href="../index.html">Xiyue Dong</a>
+        <nav class="site-nav blog-top-nav" aria-label="博客导航">
+          <a href="index.html"><span data-lang="en">Blog</span><span data-lang="zh">学习之路</span></a>
+          <a href="../index.html"><span data-lang="en">Home</span><span data-lang="zh">个人主页</span></a>
+          <button class="language-toggle" type="button" aria-label="Switch language">
+            <span data-lang="en">中文</span><span data-lang="zh">EN</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <div class="article-shell">
+      <aside class="article-sidebar">
+        <a class="blog-profile" href="../index.html">
+          <img src="../assets/images/profile-xiyue.jpg" alt="董希越" />
+          <span><strong><span data-lang="en">Xiyue Dong</span><span data-lang="zh">董希越</span></strong><small>Robotics · VLA · RL</small></span>
+        </a>
+        <a class="back-to-series" href="index.html#foundations">← <span data-lang="zh">第一卷：基础概念</span><span data-lang="en">Part 1: Foundations</span></a>
+        <details class="article-toc" open>
+          <summary><span data-lang="en">Contents</span><span data-lang="zh">本文目录</span></summary>
+          <div class="toc">
+<ul>
+<li><a href="#0">0. 一张总图</a></li>
+<li><a href="#1-token">1. 从原始信号到 Token</a><ul>
+<li><a href="#11">1.1 不同触觉输入不是同一种数据</a></li>
+<li><a href="#12-tokenizerembedding-encoder">1.2 Tokenizer、Embedding 和 Encoder</a></li>
+<li><a href="#13-token-hidden-width">1.3 一个 Token 与 Hidden Width</a></li>
+</ul>
+</li>
+<li><a href="#2-vit-encoder">2. ViT：常见的图像与视触觉 Encoder</a><ul>
+<li><a href="#21-vit">2.1 ViT 做什么</a></li>
+<li><a href="#22-cls-token">2.2 CLS Token</a></li>
+<li><a href="#23-clsmean-pooling-readout">2.3 CLS、Mean Pooling 与 Readout</a></li>
+<li><a href="#24-vit">2.4 为什么 ViT 能处理触觉</a></li>
+</ul>
+</li>
+<li><a href="#3-clip-vit">3. CLIP 与 ViT 不是同一层级</a><ul>
+<li><a href="#31-clip-encoder">3.1 CLIP 是双 Encoder 训练体系</a></li>
+<li><a href="#32-clip-vlm">3.2 CLIP 不是生成式 VLM</a></li>
+<li><a href="#33-clip-vit">3.3 为什么使用 CLIP 权重初始化触觉 ViT</a></li>
+</ul>
+</li>
+<li><a href="#4-projector">4. Projector：对齐接口，不负责自动对齐语义</a></li>
+<li><a href="#5">5. 公共语义空间到底是什么</a><ul>
+<li><a href="#51-global-embedding">5.1 对齐通常发生在 Global Embedding</a></li>
+</ul>
+</li>
+<li><a href="#6">6. 锚点：谁定义公共空间的坐标</a><ul>
+<li><a href="#61">6.1 固定视觉—语言锚点</a></li>
+<li><a href="#62">6.2 锚点不一定是语言</a></li>
+<li><a href="#63">6.3 锚点也可能缓慢移动</a></li>
+</ul>
+</li>
+<li><a href="#7-infonce">7. InfoNCE 怎样完成对齐</a><ul>
+<li><a href="#71">7.1 正样本与负样本</a></li>
+<li><a href="#72-infonce">7.2 单向 InfoNCE</a></li>
+<li><a href="#73-infonce">7.3 双向与三模态 InfoNCE</a></li>
+<li><a href="#74-temperature">7.4 Temperature</a></li>
+<li><a href="#75">7.5 为什么不能只拉近正样本</a></li>
+</ul>
+</li>
+<li><a href="#8">8. 正负样本定义比公式名字更重要</a></li>
+<li><a href="#9">9. 缺失模态和星形对齐</a><ul>
+<li><a href="#91">9.1 三元组不是必要条件</a></li>
+<li><a href="#92">9.2 星形对齐</a></li>
+</ul>
+</li>
+<li><a href="#10">10. 哪些参数更新</a><ul>
+<li><a href="#101">10.1 只训练新模态</a></li>
+<li><a href="#102">10.2 部分适配锚点</a></li>
+<li><a href="#103">10.3 端到端共同训练</a></li>
+<li><a href="#104-policy">10.4 预训练后接 Policy</a></li>
+</ul>
+</li>
+<li><a href="#11_1">11. 对齐成功应该怎样验证</a><ul>
+<li><a href="#111-retrieval">11.1 Retrieval</a></li>
+<li><a href="#112-zero-shot-classification">11.2 Zero-shot Classification</a></li>
+<li><a href="#113-linear-probe">11.3 Linear Probe</a></li>
+<li><a href="#114-policy">11.4 下游 Policy</a></li>
+</ul>
+</li>
+<li><a href="#12">12. 已读论文的对齐路线</a></li>
+<li><a href="#13">13. 常见误区</a><ul>
+<li><a href="#clip-vit">误区一：CLIP 就是 ViT</a></li>
+<li><a href="#projector">误区二：Projector 完成语义对齐</a></li>
+<li><a href="#embedding">误区三：三个 Embedding 必须数值完全相同</a></li>
+<li><a href="#_1">误区四：有语言就是以语言为锚点</a></li>
+<li><a href="#clip-clip-style">误区五：CLIP 初始化就是 CLIP-style 对齐</a></li>
+<li><a href="#_2">误区六：对齐以后自然能输出动作</a></li>
+</ul>
+</li>
+<li><a href="#14-encoderalignment">14. 阅读 Encoder/Alignment 工作的检查表</a></li>
+<li><a href="#15">15. 最终记忆框架</a></li>
+</ul>
+</div>
+
+        </details>
+      </aside>
+      <main class="article-main">
+        <article class="blog-article">
+          <p class="article-series"><span data-lang="en">Part 1: Foundations</span><span data-lang="zh">第一卷：基础概念</span> · F02</p>
+          <h1>从原始模态到公共语义空间</h1>
+          <p class="article-meta"><span data-lang="en">核心 · September 2026 · 11 min read</span><span data-lang="zh">核心 · 2026.09 · 约 11 分钟阅读</span></p>
+          <p class="article-deck">串联 token、encoder、ViT、CLIP、CLS/readout、projector、语义锚点与 InfoNCE，理解多模态表示怎样建立共同坐标。</p>
+          <div class="article-content" lang="zh-CN">
+            <blockquote>
+<p>本文承接统一研究范式，聚焦数据进入 Policy 之前的表示层与对齐层：原始信号怎样成为 token，ViT 与 CLIP 是什么关系，CLS/readout 与 projector 做什么，以及 InfoNCE 如何用锚点和正负样本塑造公共空间。</p>
+<p>阅读位置：<a href="vla-overview-reading-map.html">统一研究范式</a> → 本文 → <a href="multimodal-consistency-supervision.html">多模态表示的监督配方</a> → <a href="19-attention-openclip-tactile-groot.html">从对齐表示到 Policy 融合</a>。</p>
+</blockquote>
+<h2 id="0">0. 一张总图</h2>
+<pre><code class="language-text">Raw inputs
+image / tactile image / force sequence / text
+                        ↓
+Modality-specific interface
+tokenizer / patch embedding / MLP
+                        ↓
+Encoder
+ViT / CNN / text Transformer / temporal Transformer
+                        ↓
+Local tokens + global CLS/readout
+                        ↓
+Projector + normalization
+                        ↓
+Shared embedding space
+                        ↓
+InfoNCE / retrieval / zero-shot classification
+</code></pre>
+<p>这条链路回答的是：</p>
+<blockquote>
+<p>每种模态怎样得到独立、可比较、可复用的表示？</p>
+</blockquote>
+<p>它还没有回答：</p>
+<blockquote>
+<p>多种模态怎样在一次 forward 中联合生成动作？</p>
+</blockquote>
+<p>后一个问题属于 F04 的 Policy Fusion。</p>
+<hr />
+<h2 id="1-token">1. 从原始信号到 Token</h2>
+<h3 id="11">1.1 不同触觉输入不是同一种数据</h3>
+<p>触觉论文中的输入可能是：</p>
+<table>
+<thead>
+<tr>
+<th>输入</th>
+<th>例子</th>
+<th>常见入口</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>视触觉 RGB</td>
+<td>DIGIT、GelSight 内部相机</td>
+<td>CNN/ViT</td>
+</tr>
+<tr>
+<td>深度或表面法向</td>
+<td>由触觉图像重建的几何</td>
+<td>CNN/ViT</td>
+</tr>
+<tr>
+<td>Marker displacement/flow</td>
+<td>标记点位移</td>
+<td>CNN/ViT/显式特征</td>
+</tr>
+<tr>
+<td>二维力阵列</td>
+<td>Paxini force field</td>
+<td>reshape/stitch 后用 ViT</td>
+</tr>
+<tr>
+<td>数值力序列</td>
+<td>normal/shear/6D wrench</td>
+<td>MLP、1D CNN、时序 Transformer</td>
+</tr>
+<tr>
+<td>触觉视频</td>
+<td>按压、滑动的连续帧</td>
+<td>Video Transformer/temporal pooling</td>
+</tr>
+</tbody>
+</table>
+<p>不能只看到 <code>tactile encoder</code> 就认为输入形式相同。输入形式决定 encoder 能利用哪些结构：</p>
+<ul>
+<li>图像和力阵列具有二维空间邻域；</li>
+<li>视频和力历史具有时间顺序；</li>
+<li>单一全局力值没有局部接触位置。</li>
+</ul>
+<h3 id="12-tokenizerembedding-encoder">1.2 Tokenizer、Embedding 和 Encoder</h3>
+<p>三者处于不同位置：</p>
+<pre><code class="language-text">原始输入
+  ↓ tokenizer / patchify
+输入单元
+  ↓ embedding / input projection
+初始hidden vectors
+  ↓ encoder blocks
+上下文化tokens
+</code></pre>
+<p>文本 tokenizer 把字符串变成 token IDs；ViT patchify 把图像分块。它们负责划分输入单元，不等于已经理解内容。</p>
+<p>Encoder 通过多层网络让每个 token 结合上下文，输出 hidden representations。</p>
+<h3 id="13-token-hidden-width">1.3 一个 Token 与 Hidden Width</h3>
+<p>如果模型宽度为 \(d=2048\)，一个 token 的 hidden state 是：</p>
+<p>\[
+h_i\in\mathbb R^{2048}
+\]</p>
+<p>这表示一个 token 由 2048 个标量组成，不是“2048 个 token”。一组 \(N\) 个 token 才写成：</p>
+<p>\[
+H\in\mathbb R^{N\times2048}
+\]</p>
+<hr />
+<h2 id="2-vit-encoder">2. ViT：常见的图像与视触觉 Encoder</h2>
+<h3 id="21-vit">2.1 ViT 做什么</h3>
+<p>以 \(224\times224\) 图像和 \(14\times14\) patch 为例：</p>
+<pre><code class="language-text">224×224 image
+   ↓ 切成14×14 patches
+16×16 = 256 patches
+   ↓ 线性投影
+256 patch tokens
+   ↓ 加CLS与position embedding
+257 tokens
+   ↓ Transformer self-attention blocks
+contextual visual/tactile tokens
+</code></pre>
+<p>ViT 是网络架构，不规定预训练方式。同一个 ViT 可以使用：</p>
+<ul>
+<li>ImageNet 分类；</li>
+<li>CLIP 图文对比；</li>
+<li>MAE masked reconstruction；</li>
+<li>触觉属性标签；</li>
+<li>机器人 action loss。</li>
+</ul>
+<h3 id="22-cls-token">2.2 CLS Token</h3>
+<p>CLS 是一个可学习的特殊输入位置：</p>
+<pre><code class="language-text">[CLS, patch₁, patch₂, ..., patch₂₅₆]
+                 ↓ self-attention
+hCLS逐层读取patch信息
+</code></pre>
+<p>初始 CLS embedding 对所有样本相同；经过 Transformer 后，最终 \(h_{CLS}\) 会随输入改变，可用作整张图的 global representation。</p>
+<h3 id="23-clsmean-pooling-readout">2.3 CLS、Mean Pooling 与 Readout</h3>
+<p>全局表示可以来自：</p>
+<ul>
+<li>CLS token；</li>
+<li>所有 patch token 的均值；</li>
+<li>attention pooling；</li>
+<li>learnable readout/query tokens。</li>
+</ul>
+<p>CLS 可以视为经典的 readout token，但机器人 Policy 中的 action readout 通常更加任务化。CLS 总结一张输入，action readout 则汇总生成动作所需的信息。</p>
+<h3 id="24-vit">2.4 为什么 ViT 能处理触觉</h3>
+<p>ViT 不要求输入一定是互联网照片。只要触觉信号能形成二维 patch，就能使用同一计算结构：</p>
+<pre><code class="language-text">GelSight/DIGIT RGB       → patches → tactile ViT
+stitched force field     → patches → force ViT
+tactile frame sequence   → spatial + temporal tokens
+</code></pre>
+<p>但使用相同架构不代表自然图像和触觉已经对齐。训练目标仍需要克服 domain gap。</p>
+<hr />
+<h2 id="3-clip-vit">3. CLIP 与 ViT 不是同一层级</h2>
+<h3 id="31-clip-encoder">3.1 CLIP 是双 Encoder 训练体系</h3>
+<pre><code class="language-text">Image → Image Encoder → global image embedding zV
+Text  → Text Encoder  → global text embedding zL
+</code></pre>
+<p>正确图文配对被拉近，不匹配图文被推远。</p>
+<p>CLIP 的 image encoder 可以是 ResNet 或 ViT；现代 checkpoint 常使用 ViT。因此：</p>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Transformer</td>
+<td>通用网络架构</td>
+</tr>
+<tr>
+<td>ViT</td>
+<td>图像 Transformer encoder</td>
+</tr>
+<tr>
+<td>CLIP</td>
+<td>图像—文本双塔与对比学习方法</td>
+</tr>
+<tr>
+<td>CLIP ViT-L/14</td>
+<td>用 CLIP 目标训练的 ViT-L/14 图像塔</td>
+</tr>
+<tr>
+<td>OpenCLIP</td>
+<td>CLIP 的开源训练实现和模型集合</td>
+</tr>
+</tbody>
+</table>
+<p>一句话：</p>
+<blockquote>
+<p>ViT 规定视觉 encoder 怎样计算；CLIP 规定图像与文本表示怎样共同训练。</p>
+</blockquote>
+<h3 id="32-clip-vlm">3.2 CLIP 不是生成式 VLM</h3>
+<p>CLIP 的典型输出是用于相似度的 global embeddings：</p>
+<pre><code class="language-text">image/text → embedding → cosine similarity
+</code></pre>
+<p>它本身不负责长文本生成。LLaMA、Vicuna、Gemma 等语言模型则处理 token sequence 并生成文本。把触觉接入 LLM 时，通常还需要 projector、adapter 或多模态 connector。</p>
+<h3 id="33-clip-vit">3.3 为什么使用 CLIP 权重初始化触觉 ViT</h3>
+<pre><code class="language-text">CLIP Vision ViT
+      ↓ copy/init weights
+Tactile ViT
+      ↓ tactile adaptation
+tactile encoder
+</code></pre>
+<p>这种初始化能提供通用纹理、边缘、空间和视觉语义先验，但不能自动消除自然 RGB 与触觉成像之间的域差异。</p>
+<p>使用 <code>CLIP backbone</code> 也不等于后续一定继续做 CLIP 对齐。例如 Octopi 使用 CLIP ViT 初始化，但其 encoder 适配主要由物理属性分类监督。</p>
+<hr />
+<h2 id="4-projector">4. Projector：对齐接口，不负责自动对齐语义</h2>
+<p>不同 encoder 的输出宽度可能不同：</p>
+<pre><code class="language-text">Touch Encoder  → 768D
+Vision Encoder → 1024D
+Text Encoder   → 512D
+</code></pre>
+<p>为计算相似度，使用各自 projector：</p>
+<p>\[
+z_T=P_T(E_T(T)),\quad
+z_V=P_V(E_V(V)),\quad
+z_L=P_L(E_L(L))
+\]</p>
+<p>映射到统一维度后再归一化：</p>
+<p>\[
+\bar z=\frac{z}{\|z\|_2}
+\]</p>
+<p>归一化后的点积等价于余弦相似度：</p>
+<p>\[
+\operatorname{sim}(z_i,z_j)=\bar z_i^\top\bar z_j
+\]</p>
+<p>Projector 只解决接口问题。真正塑造公共空间的是 loss 和配对数据。</p>
+<p>还需要区分两个用途：</p>
+<table>
+<thead>
+<tr>
+<th>Projector 用途</th>
+<th>目标空间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Contrastive projector</td>
+<td>CLIP/InfoNCE 共享 embedding space</td>
+</tr>
+<tr>
+<td>LLM/VLA connector</td>
+<td>LLM 或 Policy 的 hidden width</td>
+</tr>
+</tbody>
+</table>
+<p>二者都叫 projector，但目标完全不同。</p>
+<hr />
+<h2 id="5">5. 公共语义空间到底是什么</h2>
+<p>给定三模态样本 \((T_i,V_i,L_i)\)：</p>
+<pre><code class="language-text">Touch    → ET → zT
+Vision   → EV → zV
+Language → EL → zL
+</code></pre>
+<p>对齐希望：</p>
+<p>\[
+z_T\approx z_V\approx z_L
+\]</p>
+<p>“约等于”表示：</p>
+<ul>
+<li>匹配样本余弦相似度高；</li>
+<li>不匹配样本相似度低；</li>
+<li>可以进行 touch-to-text、touch-to-vision 检索；</li>
+<li>相似物体或属性形成相近邻域。</li>
+</ul>
+<p>它不表示：</p>
+<ul>
+<li>三个 encoder 的内部结构相同；</li>
+<li>patch tokens 逐位置相等；</li>
+<li>所有物理信息都被保留；</li>
+<li>对齐后已经学会机器人动作。</li>
+</ul>
+<h3 id="51-global-embedding">5.1 对齐通常发生在 Global Embedding</h3>
+<pre><code class="language-text">patch/token sequence
+      ↓ CLS/pooling
+global representation
+      ↓ projector + normalize
+contrastive embedding
+</code></pre>
+<p>因此全局检索成功，不代表局部触觉区域与视觉位置已经精确对应。细粒度 token alignment 需要更强的空间标注或专门匹配结构。</p>
+<hr />
+<h2 id="6">6. 锚点：谁定义公共空间的坐标</h2>
+<h3 id="61">6.1 固定视觉—语言锚点</h3>
+<p>最清楚的设置是：</p>
+<pre><code class="language-text">frozen CLIP Vision Encoder ─→ zV
+frozen CLIP Text Encoder   ─→ zL
+trainable Tactile Encoder  ─→ zT
+</code></pre>
+<p>已有 \(z_V,z_L\) 的几何结构基本不动，触觉表示被拉入该空间。</p>
+<h3 id="62">6.2 锚点不一定是语言</h3>
+<table>
+<thead>
+<tr>
+<th>锚点或监督</th>
+<th>更容易获得</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Language</td>
+<td>开放词汇属性与对象语义</td>
+</tr>
+<tr>
+<td>Vision</td>
+<td>对象身份、几何、位置与外观</td>
+</tr>
+<tr>
+<td>Cross-sensor pair</td>
+<td>设备不变的触觉属性</td>
+</tr>
+<tr>
+<td>Temporal relation</td>
+<td>接触状态的连续性</td>
+</tr>
+<tr>
+<td>Reconstruction target</td>
+<td>局部结构与高信息量细节</td>
+</tr>
+<tr>
+<td>Robot action</td>
+<td>对控制任务有用的表示</td>
+</tr>
+</tbody>
+</table>
+<p>语言是常用锚点，但不是天然最优锚点。它可能压缩无法被文字充分描述、却对控制关键的滑移和瞬时力变化。</p>
+<h3 id="63">6.3 锚点也可能缓慢移动</h3>
+<table>
+<thead>
+<tr>
+<th>参数策略</th>
+<th>空间行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>text/vision 全冻结</td>
+<td>稳定固定锚点</td>
+</tr>
+<tr>
+<td>text 冻结、vision LoRA</td>
+<td>以语言为主，视觉适应新 domain</td>
+</tr>
+<tr>
+<td>三个 encoder 都训练</td>
+<td>各模态共同形成新空间</td>
+</tr>
+</tbody>
+</table>
+<p>如果所有 encoder 都更新，就没有绝对固定的坐标原点；“锚点”只是哪个预训练结构被更强地保留。</p>
+<hr />
+<h2 id="7-infonce">7. InfoNCE 怎样完成对齐</h2>
+<h3 id="71">7.1 正样本与负样本</h3>
+<p>一个 batch 有 \(N\) 组同步 touch-vision 数据：</p>
+<p>\[
+(T_1,V_1),\ldots,(T_N,V_N)
+\]</p>
+<p>对于 \(T_i\)：</p>
+<ul>
+<li>\(V_i\) 是正样本；</li>
+<li>其他 \(V_j,j\ne i\) 通常作为 batch 内负样本。</li>
+</ul>
+<p>相似度为：</p>
+<p>\[
+s_{ij}=\frac{\bar z_{T_i}^{\top}\bar z_{V_j}}{\tau}
+\]</p>
+<h3 id="72-infonce">7.2 单向 InfoNCE</h3>
+<p>\[
+\mathcal L_{T\rightarrow V}
+=
+-\frac{1}{N}\sum_{i=1}^{N}
+\log
+\frac{\exp(s_{ii})}
+{\sum_{j=1}^{N}\exp(s_{ij})}
+\]</p>
+<p>它相当于：</p>
+<blockquote>
+<p>给定 \(T_i\)，在 batch 的 \(N\) 个视觉候选中分类出正确的 \(V_i\)。</p>
+</blockquote>
+<h3 id="73-infonce">7.3 双向与三模态 InfoNCE</h3>
+<p>通常对称计算：</p>
+<p>\[
+\mathcal L_{TV}
+=
+\frac{
+\mathcal L_{T\rightarrow V}
++
+\mathcal L_{V\rightarrow T}}
+{2}
+\]</p>
+<p>三模态可以组合三条边：</p>
+<p>\[
+\mathcal L_{\mathrm{align}}
+=
+\alpha_{TV}\mathcal L_{TV}
++
+\alpha_{TL}\mathcal L_{TL}
++
+\alpha_{VL}\mathcal L_{VL}
+\]</p>
+<pre><code class="language-text">Touch  ↔ Vision
+Touch  ↔ Language
+Vision ↔ Language
+</code></pre>
+<h3 id="74-temperature">7.4 Temperature</h3>
+<p>\(\tau\) 控制 softmax 的尖锐程度：</p>
+<ul>
+<li>小 \(\tau\)：更严格区分最相似候选；</li>
+<li>大 \(\tau\)：相似度分布更平滑。</li>
+</ul>
+<h3 id="75">7.5 为什么不能只拉近正样本</h3>
+<p>如果两个可训练 encoder 只优化：</p>
+<p>\[
+\|z_T-z_V\|_2^2
+\]</p>
+<p>所有输入输出同一个常数向量也能使 loss 很低，这叫 representation collapse。</p>
+<p>InfoNCE 同时拉近正确配对、推远错误配对，因此保存判别结构。非对比方法则需要 stop-gradient、teacher–student、variance regularization 或 reconstruction 等其他防坍塌机制。</p>
+<hr />
+<h2 id="8">8. 正负样本定义比公式名字更重要</h2>
+<p>跨模态研究真正困难的是定义“相同”：</p>
+<table>
+<thead>
+<tr>
+<th>正样本定义</th>
+<th>学到的关系</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同一物体</td>
+<td>对象身份和材料共性</td>
+</tr>
+<tr>
+<td>同一时间点</td>
+<td>视觉变化与当前接触同步</td>
+</tr>
+<tr>
+<td>同一接触位置</td>
+<td>局部几何对应</td>
+</tr>
+<tr>
+<td>同一属性描述</td>
+<td>开放词汇物理语义</td>
+</tr>
+<tr>
+<td>同一位置、不同传感器</td>
+<td>跨设备不变性</td>
+</tr>
+</tbody>
+</table>
+<p>负样本也可能有问题：两块不同海绵虽然是不同实例，却共享 <code>soft/porous</code> 语义。如果机械地当成负样本，会制造 false negatives。</p>
+<p>阅读论文时应优先问：</p>
+<ol>
+<li>正样本按对象、时间还是接触位置配对？</li>
+<li>batch 内其他样本是否真的是负样本？</li>
+<li>配对是否严格同步？</li>
+<li>文本描述是实测属性、人工标注还是 LLM 推测？</li>
+</ol>
+<hr />
+<h2 id="9">9. 缺失模态和星形对齐</h2>
+<h3 id="91">9.1 三元组不是必要条件</h3>
+<p>如果数据分别包含：</p>
+<pre><code class="language-text">Touch + Vision → 计算TV loss
+Touch + Text   → 计算TL loss
+Vision + Text  → 计算VL loss
+</code></pre>
+<p>可以按样本存在的模态选择 loss，而不必丢弃不完整数据。</p>
+<h3 id="92">9.2 星形对齐</h3>
+<p>以视觉作为中心：</p>
+<pre><code class="language-text">                 Text
+                   ↑
+Audio ←──────── Vision ────────→ Touch
+                   ↓
+                 Depth
+</code></pre>
+<p>即使 Touch 与 Text 没有直接配对，也期待它们通过共同视觉锚点间接接近。这能降低数据采集成本，但传递关系不保证非中心模态精确对齐。</p>
+<p>拥有完整 touch-vision-language 三元组时，可以直接增加 \(TL\) 边，减少间接对齐误差。</p>
+<hr />
+<h2 id="10">10. 哪些参数更新</h2>
+<p>常见策略包括：</p>
+<h3 id="101">10.1 只训练新模态</h3>
+<pre><code class="language-text">Vision Encoder  ❄
+Text Encoder    ❄
+Tactile Encoder 🔥
+Projector       🔥
+</code></pre>
+<p>优点是稳定保留原语义空间；缺点是所有 domain adaptation 压力都落在触觉侧。</p>
+<h3 id="102">10.2 部分适配锚点</h3>
+<pre><code class="language-text">Text Encoder             ❄
+Vision Encoder LoRA/top blocks 🔥
+Tactile Encoder          🔥
+</code></pre>
+<p>让视觉适应机器人或触觉采集 domain，同时限制语义空间漂移。</p>
+<h3 id="103">10.3 端到端共同训练</h3>
+<p>灵活性最高，但需要更多数据和正则，否则可能遗忘预训练知识或破坏已有视觉—语言对齐。</p>
+<h3 id="104-policy">10.4 预训练后接 Policy</h3>
+<p>对齐 encoder 可以：</p>
+<ul>
+<li>在 Policy 训练时冻结；</li>
+<li>使用小学习率或 LoRA；</li>
+<li>与 Action Expert 一起 full fine-tune。</li>
+</ul>
+<p>后两种可能产生 representation drift，因此不能默认预训练的对齐性质在 action fine-tuning 后完整保留。</p>
+<hr />
+<h2 id="11_1">11. 对齐成功应该怎样验证</h2>
+<h3 id="111-retrieval">11.1 Retrieval</h3>
+<pre><code class="language-text">Touch → 从候选Text/Vision中找正确配对
+</code></pre>
+<p>Top-1 表示第一名正确，Top-5 表示正确答案出现在前五名。</p>
+<h3 id="112-zero-shot-classification">11.2 Zero-shot Classification</h3>
+<p>把类别写成文本 prompt：</p>
+<pre><code class="language-text">“a soft object”
+“a hard object”
+</code></pre>
+<p>选择与触觉 embedding 最相似的文本类别。</p>
+<h3 id="113-linear-probe">11.3 Linear Probe</h3>
+<p>冻结 encoder，只训练轻量线性分类器。如果性能良好，说明所需属性已较容易从 embedding 中读取。</p>
+<h3 id="114-policy">11.4 下游 Policy</h3>
+<p>将 encoder 接入策略并测量闭环成功率。只有这一层才能回答表示是否真正帮助机器人控制。</p>
+<p>需要避免跨层结论：</p>
+<ul>
+<li>retrieval 好不等于 action 好；</li>
+<li>reconstruction 好不等于控制好；</li>
+<li>action loss 低不等于闭环 rollout 稳健。</li>
+</ul>
+<hr />
+<h2 id="12">12. 已读论文的对齐路线</h2>
+<table>
+<thead>
+<tr>
+<th>工作</th>
+<th>Encoder/初始化</th>
+<th>是否显式建立公共空间</th>
+<th>主要监督</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TVL</td>
+<td>新 tactile ViT + OpenCLIP V/T</td>
+<td>是，直接三边对齐</td>
+<td>Touch–Vision–Language InfoNCE</td>
+</tr>
+<tr>
+<td>Octopi</td>
+<td>CLIP ViT + prompt tuning</td>
+<td>不是典型三模态对齐</td>
+<td>三个物理属性分类</td>
+</tr>
+<tr>
+<td>AnyTouch</td>
+<td>OpenCLIP-based touch encoder</td>
+<td>是</td>
+<td>重建、三模态 InfoNCE、跨传感器 matching</td>
+</tr>
+<tr>
+<td>Beyond Sight/FuSe</td>
+<td>复用 TVL touch encoder</td>
+<td>策略 readout 与文本对齐</td>
+<td>T5 对比 + 语言生成 + action loss</td>
+</tr>
+<tr>
+<td>OmniVTLA</td>
+<td>Pretrained ViT + SA-ViT</td>
+<td>SA-ViT 显式对齐</td>
+<td>三模态 InfoNCE + cross-sensor matching</td>
+</tr>
+<tr>
+<td>Tactile-VLA</td>
+<td>数值力历史 MLP</td>
+<td>没有独立对齐</td>
+<td>position-force action CFM</td>
+</tr>
+<tr>
+<td>VLA-Touch</td>
+<td>Octopi + 外挂 controller</td>
+<td>没有统一对齐阶段</td>
+<td>高层规划与低层动作修正</td>
+</tr>
+<tr>
+<td>VT-MUSE Stage I</td>
+<td>两个独立 pretrained ViT</td>
+<td>只对齐 Vision–Touch</td>
+<td>Cross-modal、temporal、mask consistency</td>
+</tr>
+</tbody>
+</table>
+<p>这张表强调：</p>
+<blockquote>
+<p>使用 ViT 或 CLIP 权重不等于做了跨模态对齐；只有数据配对和 loss 明确约束公共空间时，才能称为 alignment stage。</p>
+</blockquote>
+<hr />
+<h2 id="13">13. 常见误区</h2>
+<h3 id="clip-vit">误区一：CLIP 就是 ViT</h3>
+<p>ViT 是架构，CLIP 是双模态训练体系。</p>
+<h3 id="projector">误区二：Projector 完成语义对齐</h3>
+<p>Projector 只做映射；loss 和数据关系塑造语义。</p>
+<h3 id="embedding">误区三：三个 Embedding 必须数值完全相同</h3>
+<p>对齐要求相对相似性和邻域结构，不是逐维复制。</p>
+<h3 id="_1">误区四：有语言就是以语言为锚点</h3>
+<p>还需要看 text encoder 是否冻结、语言 loss 权重以及其他模态是否共同更新。</p>
+<h3 id="clip-clip-style">误区五：CLIP 初始化就是 CLIP-style 对齐</h3>
+<p>网络可以用 CLIP 权重初始化，随后只做属性分类或 action learning。</p>
+<h3 id="_2">误区六：对齐以后自然能输出动作</h3>
+<p>对齐只建立表示接口，还需要 Policy Fusion 与 action supervision。</p>
+<hr />
+<h2 id="14-encoderalignment">14. 阅读 Encoder/Alignment 工作的检查表</h2>
+<ol>
+<li>原始输入是 RGB、depth、marker flow、force field 还是数值序列？</li>
+<li>Encoder 使用什么结构和预训练权重？</li>
+<li>输出完整 token sequence 还是 global embedding？</li>
+<li>Global representation 来自 CLS、pooling 还是 readout？</li>
+<li>Projector 映射到对比空间还是 LLM/Policy hidden space？</li>
+<li>谁是锚点，哪些参数冻结？</li>
+<li>正样本按对象、时间还是接触位置定义？</li>
+<li>负样本是否存在 false negatives？</li>
+<li>对齐是双模态、三角形还是星形？</li>
+<li>缺失模态数据如何使用？</li>
+<li>对齐效果用 retrieval、probe 还是闭环 policy 评价？</li>
+<li>Policy fine-tuning 后，对齐空间是否会漂移？</li>
+</ol>
+<hr />
+<h2 id="15">15. 最终记忆框架</h2>
+<pre><code class="language-text">ViT
+  = 图像或触觉图像的Transformer Encoder架构
+
+CLIP
+  = 图像与文本双Encoder + 对比学习体系
+
+CLS / Pooling / Readout
+  = 从token sequence得到全局表示
+
+Projector
+  = 将不同输出映射到兼容接口
+
+Anchor
+  = 希望保留的已有空间或监督参照
+
+InfoNCE
+  = 正确配对相对靠近、错误配对相对远离
+
+Alignment
+  = 建立可比较、可检索、可迁移的表示空间
+</code></pre>
+<p>本章回答了“怎样把不同模态表示清楚”。下一章继续回答：除了跨模态 InfoNCE，时间、遮挡、重建和任务监督分别规定表示必须保留什么。</p>
+          </div>
+          <nav class="post-pagination" aria-label="上一篇和下一篇">
+            <a href="vla-overview-reading-map.html">← F01 · 多模态 VLA 与模仿学习：统一研究范式</a>
+            <a href="multimodal-consistency-supervision.html">F03 · 多模态表示的监督配方 →</a>
+          </nav>
+        </article>
+      </main>
+    </div>
+    <footer class="blog-footer">© 2026 Xiyue Dong · Learning Journey</footer>
+  </body>
+</html>
