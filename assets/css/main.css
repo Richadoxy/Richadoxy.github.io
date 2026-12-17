@@ -410,40 +410,6 @@ main {
   font-size: 0.82rem;
 }
 
-.featured-note {
-  margin: 1.5rem 0;
-  padding: 1.1rem 1.3rem;
-  border-left: 3px solid var(--accent);
-  background: var(--tint);
-}
-
-.hero .featured-note {
-  margin-bottom: 0;
-}
-
-.featured-note .eyebrow {
-  color: var(--accent);
-}
-
-.featured-note h2 {
-  margin: 0.25rem 0 0.35rem;
-  font-size: 1.11rem;
-  line-height: 1.45;
-}
-
-.featured-note h2 a {
-  color: var(--heading);
-}
-
-.featured-note h2 a span[aria-hidden] {
-  color: var(--accent);
-}
-
-.featured-note p:last-child {
-  margin: 0;
-  font-size: 0.89rem;
-}
-
 .journey-preview {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
